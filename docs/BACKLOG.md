@@ -70,3 +70,17 @@ Today Windows users download the installer or portable exe from the release page
 - **Chocolatey** — community repo with the slowest moderation (validator, test VM, VirusTotal, a human; days to weeks for the first versions). Runs elevated, which fits our per-user installer badly (an elevation under another admin account installs into that account's profile).
 
 **Steps:** winget first — the first manifest with `wingetcreate new` (x64 + arm64 installer URLs; Inno Setup and its silent switches are detected), tried locally with `winget install --manifest` in the VM (SmartScreen question answered there), then the PR; afterwards a CI step on `v*` tags (`vedantmgoyal9/winget-releaser`, a token for the `winget-pkgs` fork as a secret) opens the update PRs. Scoop next if wanted (bucket repo + `autoupdate`, or a CI push like the tap's). Chocolatey last. Signing (SignPath Foundation for open source, or Azure Trusted Signing) is a separate track and helps every channel.
+
+## Typo repair in the right layout ("чтото" → "что-то")
+
+The spell-check option today repairs one-letter typos only in words typed in the wrong layout (`spellRepairedTarget` in `Core/Auto.swift`). A word typed in the right layout with a typo is left alone. Measured 2026-11-25: `NSSpellChecker` (language `ru`) marks "чтото", "ктото", "какойто" misspelled and lists "что-то" / "кто-то" / "какой-то" first among its guesses; for "приввет" it does not guess "привет" at all, so the own doubled-letter / swap step in `repairedSpelling` stays necessary.
+
+**Why:** the system dictionary is the allowed exception to "no word list"; the plumbing (spell check, guesses, retype in place, learning by revert) already exists, so the feature is a Core branch plus a setting, not a new subsystem.
+
+**Steps:**
+- New branch in `autoDecision` (`Core/Learned.swift`): word in the current layout, `spellOverrideMinLetters`+ letters, not capitalized, misspelled in its script → `repairedSpelling` candidate → retype in the same layout, no input-source switch.
+- `repairedSpelling`: drop the `allSatisfy(\.isLetter)` filter for this path (hyphenated forms) and accept the first guess that is one edit away instead of demanding a single candidate ("чтото" has four guesses, one within one edit).
+- Separate setting, default off, key in every `Resources/<lang>.lproj/Localizable.strings`; both apps read it.
+- Tests in `Tests/ReLayoutCoreTests/`: "чтото" → "что-то", "ктото" → "кто-то", a correctly spelled word untouched, a capitalized word untouched.
+- Check the Windows spell checker's guesses for the same words (depends on an installed Russian language pack); the feature may be macOS-only at first.
+- Risk to weigh before shipping: this duplicates the OS autocorrect; false positives on slang and names are limited by the existing gates (length, single one-edit candidate, `RevertWatch`).

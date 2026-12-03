@@ -4,6 +4,11 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.2 — the hotkey's typed word and mixed words through the keys pressed
+
+- `6c7f1d7`: the two places left on the reverse map after `fae83ef` take the keys too. `AutoRun.hotkeyStrokes` gives the keys of `hotkeyTarget` (the word being typed, else the word before the spaces via `ended`; empty for a remembered text). `planRetype`, `fixMixedWord`, `bestConversion` and `convertScriptRuns` take `strokes:`; a run of a mixed word converts through its keys, which are the same whatever layout they were typed on. Both platforms pass the strokes with the typed word (the typed tuple carries them). Only a selection and pasted text still go by characters.
+- Tests: `hotkeyStrokes` through typing, spaces and `remember`; `planRetype` with and without strokes on the ґ fixture, `convertScriptRuns` with a key the reverse map does not know; a mutant dropping the strokes in `planRetype` fails. e2e (`harness.swift`, Ukrainian-PC only): "ґґґ" typed then the hotkey → "```", "ґґґ" selected → "```", "ghj" + layout switch + "cnj " → "просто ". `swift test` 172, `run-tests.sh` 45; `e2e-mac-vm.sh` 15 PASS on the second run (the first run failed two early scenarios with the right text on the not-yet-switched layout — a cold VM); Windows VM: `swift test` 172, exe built.
+
 ## v1.4.2 released
 
 - Tag `v1.4.2` on `f932eee` (notes `docs/release-notes/v1.4.2.md`, `-windows.md`); `main` pushed, `origin/main` = `f932eee`. Gate on `f932eee`: `run-tests.sh` 45 passed, `swift test` 170 passed. CI `build` (tag) and `core` green; release has dmg, zip, Windows setup + portable for x64 and arm64; `appcast.xml` on `gh-pages` serves 1.4.2 with the macOS notes.

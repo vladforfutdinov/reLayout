@@ -198,9 +198,11 @@ final class Layout: AutoLayout {
         data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             guard let base = raw.baseAddress else { return }
             let layoutPtr = base.assumingMemoryBound(to: UCKeyboardLayout.self)
-            for kc in UInt16(0)..<UInt16(128) {
-                // prefer simplest modifier first so plain keys win the reverse map
-                for m in modsList {
+            // modifiers outermost: a plain key wins the reverse map over any
+            // Option-layer duplicate on a lower key code (Ukrainian-PC puts ґ
+            // on both ` and Option+U; Option+U is ¨ on US)
+            for m in modsList {
+                for kc in UInt16(0)..<UInt16(128) {
                     var deadState: UInt32 = 0
                     var buf = [UniChar](repeating: 0, count: 8)
                     var len = 0

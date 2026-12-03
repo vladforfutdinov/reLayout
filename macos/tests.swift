@@ -119,6 +119,19 @@ func testHotkeyPersistence() {
     eq(Hotkey.load(d, prefix: "autoHk"), nil, "removed -> nil")
 }
 
+func testPlainKeyWinsReverseMap() {
+    // Ukrainian-PC has ґ on both ` and Option+U; the plain key must win, else
+    // Option+U lands on US as the dead key ¨.
+    let all = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
+    func layout(_ id: String) -> Layout? {
+        all.compactMap(Layout.init).first { $0.id == id }
+    }
+    guard let uk = layout("com.apple.keylayout.Ukrainian-PC"), let us = layout("com.apple.keylayout.US")
+    else { check(false, "system layouts Ukrainian-PC and US present"); return }
+    eq(transliterate("ґґґ", from: uk, to: us), "```", "ґ maps via the plain ` key")
+    eq(transliterate("```", from: us, to: uk), "ґґґ", "and back")
+}
+
 // MARK: - entry
 
 #if TESTING
@@ -135,6 +148,7 @@ struct ReLayoutTests {
         testHotkeyIsCombo()
         testHotkeyPersistence()
         testDbgRedact()
+        testPlainKeyWinsReverseMap()
 
         print("\n\(passed) passed, \(failed) failed")
         exit(failed == 0 ? 0 : 1)

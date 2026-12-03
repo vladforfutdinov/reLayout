@@ -3,18 +3,18 @@
     <channel>
         <title>ReLayout</title>
         <item>
-            <title>1.4.2</title>
-            <pubDate>Thu, 03 Dec 2026 20:01:43 +0000</pubDate>
-            <sparkle:version>535</sparkle:version>
-            <sparkle:shortVersionString>1.4.2</sparkle:shortVersionString>
+            <title>1.4.3</title>
+            <pubDate>Thu, 03 Dec 2026 21:43:02 +0000</pubDate>
+            <sparkle:version>539</sparkle:version>
+            <sparkle:shortVersionString>1.4.3</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<h2>What's new in v1.4.2 — macOS</h2>
+            <description><![CDATA[<h2>What's new in v1.4.3 — macOS</h2>
 <ul>
-<li>Auto-correct converts the word through the keys you actually pressed, not through a guess from the letters. When a letter sits on two keys of your layout, the guess could pick the wrong one: <code class="notranslate">ґґґ</code> typed on Ukrainian-PC used to come out as <code class="notranslate">¨¨¨</code>; now it is <code class="notranslate">```</code>. The punctuation after the word and the Enter fix follow the same keys.</li>
-<li>The hotkey over a selection, where the keys are unknown, now takes the plain key for such letters instead of the Option-layer one — the same <code class="notranslate">ґґґ</code> selected and converted gives <code class="notranslate">```</code>.</li>
+<li>The hotkey with nothing selected now converts the word you just typed through the keys you pressed, as auto-correct does since 1.4.2 — a letter that sits on two keys of your layout follows the key you typed it on (<code class="notranslate">ґґґ</code> typed on Ukrainian-PC, then the hotkey: <code class="notranslate">```</code>, not <code class="notranslate">¨¨¨</code>).</li>
+<li>A word with a layout switch in the middle (<code class="notranslate">ghj</code> typed before the switch, <code class="notranslate">сто</code> after) is fixed through the keys too, by auto-correct and by the hotkey.</li>
 </ul>]]></description>
-            <link>https://github.com/vladforfutdinov/reLayout/releases/tag/v1.4.2</link><sparkle:informationalUpdate><sparkle:belowVersion>1.3.8</sparkle:belowVersion></sparkle:informationalUpdate><enclosure url="https://github.com/vladforfutdinov/reLayout/releases/download/v1.4.2/reLayout.zip" length="2023143" type="application/octet-stream" sparkle:edSignature="YJaYVHRx6VY37GT27RPHHnrbVPfPVoUumks1hi3whI3AiUPvelZdUfibJsnocnJhDBz4kUFz+1z1DTYv2gY+Cw=="/>
+            <link>https://github.com/vladforfutdinov/reLayout/releases/tag/v1.4.3</link><sparkle:informationalUpdate><sparkle:belowVersion>1.3.8</sparkle:belowVersion></sparkle:informationalUpdate><enclosure url="https://github.com/vladforfutdinov/reLayout/releases/download/v1.4.3/reLayout.zip" length="2023738" type="application/octet-stream" sparkle:edSignature="imKgsiLT+7g9Jc6zKSwFTncqsXEk2rlWjBfHGTpc+NCnzDKFtPU6LD0uAa25EJB3OOSJPecENxfBuAnyg6i/Dw=="/>
         </item>
     </channel>
 </rss>

@@ -272,6 +272,18 @@ func runScenarios(_ h: Harness) -> Int {
     reset(h); type(hello.0 + "\r")
     expect(h, "enter: word above the new line is fixed", hello.1 + "\n", layout: cyrillic)
 
+    // A letter on two keys (Ukrainian-PC: ґ on ` and on Option+U, which is ¨ on US):
+    // the typed word converts through the key pressed, a selection through the plain key.
+    if cyrillic == "com.apple.keylayout.Ukrainian-PC" {
+        reset(h); select(cyrillic); for _ in 0..<3 { key(50) }; hotkey()
+        expect(h, "hotkey on typed ґґґ: the key pressed", "```", layout: latin)
+        reset(h, "ґґґ", selectAll: true); select(cyrillic); hotkey()
+        expect(h, "hotkey on selected ґґґ: the plain key", "```", layout: latin)
+        // A mid-word layout switch: "ghj" on Latin keys, then "сто" on the Cyrillic ones.
+        reset(h); type("ghj"); select(cyrillic); type("cnj ")
+        expect(h, "auto: mixed word fixed through the keys pressed", "просто ", layout: cyrillic)
+    }
+
     print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
     return failures
 }

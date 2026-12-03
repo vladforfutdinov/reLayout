@@ -140,7 +140,7 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                 readings.append((t, tModel, cur, t))
             }
             for r in readings {
-                guard let out = convertScriptRuns(w, src: r.src, dst: r.dst), out != w else { continue }
+                guard let out = convertScriptRuns(w, src: r.src, dst: r.dst, strokes: strokes), out != w else { continue }
                 let sAlt = r.model.score(out)
                 guard sAlt - sTyped > autoMargin else { continue }
                 if best == nil || sAlt > best!.2 { best = (r.target, out, sAlt, false) }
@@ -464,7 +464,8 @@ public func hotkeyMisses<L: AutoLayout>(replaced: String, out: String, src: L, d
 /// - Returns: the fixed word, the layout it is now in (`dst`) and the one the wrong
 ///   half was typed in (`src`); nil when `w` is not a pure-letter mixed-script word.
 public func fixMixedWord<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
-                                        model: (String) -> TrigramModel?) -> (out: String, dst: L, src: L)? {
+                                        model: (String) -> TrigramModel?,
+                                        strokes: [KeyStroke?] = []) -> (out: String, dst: L, src: L)? {
     guard hasCyr(w[...]), hasLatin(w[...]), isMixedWordMaterial(w, enabled: enabled) else { return nil }
     var best: (out: String, dst: L, src: L, score: Float)?
     func offer(_ out: String?, dst: L, src: L) {
@@ -474,9 +475,9 @@ public func fixMixedWord<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
     }
     for t in enabled where t.isCyrillic != cur.isCyrillic {
         // Head reading: the other-script run predates the switch -> current layout.
-        offer(convertScriptRuns(w, src: t, dst: cur), dst: cur, src: t)
+        offer(convertScriptRuns(w, src: t, dst: cur, strokes: strokes), dst: cur, src: t)
         // Tail reading: what was typed on the current layout is the wrong half.
-        offer(convertScriptRuns(w, src: cur, dst: t), dst: t, src: cur)
+        offer(convertScriptRuns(w, src: cur, dst: t, strokes: strokes), dst: t, src: cur)
     }
     return best.map { ($0.out, $0.dst, $0.src) }
 }
@@ -506,10 +507,13 @@ func isMixedWordMaterial<L: AutoLayout>(_ w: String, enabled: [L]) -> Bool {
 ///   - enabled: the enabled layouts, in the system's order.
 ///   - curIdx: index of the active layout in `enabled`.
 ///   - model: trigram model for a language code (only the mixed-word case uses it).
+///   - strokes: the keys that typed `text` (the typed word, `AutoRun.hotkeyStrokes`);
+///     empty for a selection.
 /// - Returns: the conversion of the whole of `text` and its layouts; nil when
 ///   nothing converts.
 public func planRetype<L: AutoLayout>(_ text: String, enabled: [L], curIdx: Int,
-                                      model: (String) -> TrigramModel?)
+                                      model: (String) -> TrigramModel?,
+                                      strokes: [KeyStroke?] = [])
     -> (out: String, dst: L, src: L)? {
     guard enabled.count >= 2, enabled.indices.contains(curIdx) else { return nil }
     let cur = enabled[curIdx]
@@ -518,7 +522,8 @@ public func planRetype<L: AutoLayout>(_ text: String, enabled: [L], curIdx: Int,
     // takes the trailing space in some apps): that space is retyped as it was.
     let words = wordTokens(text)
     if words.count == 1, let word = words.first,
-       let fix = fixMixedWord(String(word), cur: cur, enabled: enabled, model: model) {
+       let fix = fixMixedWord(String(word), cur: cur, enabled: enabled, model: model,
+                              strokes: Array(strokes.dropFirst(text.distance(from: text.startIndex, to: word.startIndex)))) {
         return (String(text[..<word.startIndex]) + fix.out + String(text[word.endIndex...]), fix.dst, fix.src)
     }
 
@@ -526,19 +531,19 @@ public func planRetype<L: AutoLayout>(_ text: String, enabled: [L], curIdx: Int,
     if !textHasScript(text, cyrillic: cur.isCyrillic),
        let wrongCyr = dominantScript(text), wrongCyr != cur.isCyrillic {
         let srcs = enabled.filter { $0.isCyrillic == wrongCyr }
-        let src = bestConversion(text, pairs: srcs.map { ($0, cur) }, model: model)?.src ?? srcs.first
-        if let src, let out = convertWrong(text, src: src, dst: cur) {
+        let src = bestConversion(text, pairs: srcs.map { ($0, cur) }, model: model, strokes: strokes)?.src ?? srcs.first
+        if let src, let out = convertWrong(text, src: src, dst: cur, strokes: strokes) {
             return (out, cur, src)
         }
     }
 
     let targets = enabled.filter { $0.isCyrillic != cur.isCyrillic }
-    let target = bestConversion(text, pairs: targets.map { (cur, $0) }, model: model)?.dst
+    let target = bestConversion(text, pairs: targets.map { (cur, $0) }, model: model, strokes: strokes)?.dst
         ?? pickTarget(text, enabled: enabled, curIdx: curIdx)
-    if let out = convertWrong(text, src: cur, dst: target) { return (out, target, cur) }
+    if let out = convertWrong(text, src: cur, dst: target, strokes: strokes) { return (out, target, cur) }
     // The positional pick was a same-script twin (Polish Programmers vs US: the
     // same keys), so nothing changed: the other script is the only real target.
-    guard let t = targets.first, let out = convertWrong(text, src: cur, dst: t) else { return nil }
+    guard let t = targets.first, let out = convertWrong(text, src: cur, dst: t, strokes: strokes) else { return nil }
     return (out, t, cur)
 }
 
@@ -547,12 +552,12 @@ public func planRetype<L: AutoLayout>(_ text: String, enabled: [L], curIdx: Int,
 /// two pairs, no models, or nothing converting — the caller's positional rule
 /// then decides.
 func bestConversion<L: AutoLayout>(_ text: String, pairs: [(src: L, dst: L)],
-                                  model: (String) -> TrigramModel?) -> (src: L, dst: L)? {
+                                  model: (String) -> TrigramModel?, strokes: [KeyStroke?] = []) -> (src: L, dst: L)? {
     guard pairs.count > 1 else { return nil }
     var best: (pair: (src: L, dst: L), score: Float)?
     for p in pairs {
         guard let lang = p.dst.languageCode, let m = model(lang),
-              let out = convertWrong(text, src: p.src, dst: p.dst),
+              let out = convertWrong(text, src: p.src, dst: p.dst, strokes: strokes),
               let s = textScore(out, m) else { continue }
         if best == nil || s > best!.score { best = (p, s) }
     }
@@ -681,6 +686,13 @@ public struct AutoRun {
     /// the last word followed only by spaces. Empty when there is none.
     public var hotkeyTarget: (text: String, spaces: Int) {
         word.isEmpty && trail.isEmpty ? (spacedWord + spacedTrail, spaces) : (word + trail, 0)
+    }
+
+    /// The keys that typed `hotkeyTarget.text`, one per character; empty when
+    /// unknown (a remembered text).
+    public var hotkeyStrokes: [KeyStroke?] {
+        if !word.isEmpty || !trail.isEmpty { return wordKeys + trailKeys }
+        return ended.count == spacedWord.count + spacedTrail.count ? ended : []
     }
 
     /// Makes `text` (what an undo or a retarget just put before the caret, spaces

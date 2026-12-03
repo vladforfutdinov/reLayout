@@ -979,7 +979,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // hotkey has been activated `taps` times (engine `TapSequence`; 1 = at once).
     private func hotkeyActivated(_ slot: HotkeySlot) {
         guard let hk = definition(slot) else { return }
-        let typed = autoRun.hotkeyTarget
+        let target = autoRun.hotkeyTarget
+        let typed = (text: target.text, spaces: target.spaces, strokes: autoRun.hotkeyStrokes)
         guard tapSequences[slot, default: TapSequence()].activate(at: ProcessInfo.processInfo.systemUptime,
                                                                   taps: hk.taps) else { return }
         switch slot {
@@ -2137,12 +2138,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // (planRetype in Core/Auto.swift), shared with the Windows port.
     // With auto mode on, the words it would have left alone are learned (engine
     // `hotkeyMisses`); `learned` lists them so the undo can forget them again.
-    private func convert(_ text: String) -> (out: String, dst: Layout, src: Layout, learned: [String],
-                                             alternatives: [(out: String, dst: Layout)])? {
+    private func convert(_ text: String, strokes: [KeyStroke?] = []) -> (out: String, dst: Layout, src: Layout, learned: [String],
+                                                                        alternatives: [(out: String, dst: Layout)])? {
         let enabled = Layout.enabledList()
         let curID = currentSourceID()
         guard let curIdx = enabled.firstIndex(where: { $0.id == curID }) else { return nil }
-        let plan = planRetype(text, enabled: enabled, curIdx: curIdx, model: trigram)
+        let plan = planRetype(text, enabled: enabled, curIdx: curIdx, model: trigram, strokes: strokes)
         dbg("convert cur=\(curID) -> \(plan.map { "\($0.src.id) -> \($0.dst.id)" } ?? "nothing")")
         guard let p = plan else { return nil }
         var misses: [String] = []
@@ -2835,7 +2836,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     /// - Parameters:
     ///   - typed: the word typed before the caret and the spaces after it
     ///     (`AutoRun.hotkeyTarget`), converted when nothing is selected.
-    func performRetype(typed: (text: String, spaces: Int) = ("", 0)) {
+    func performRetype(typed: (text: String, spaces: Int, strokes: [KeyStroke?]) = ("", 0, [])) {
         guard AXIsProcessTrusted() else {
             DispatchQueue.main.async { self.promptAccessibilityIfNeeded() }
             return
@@ -2911,8 +2912,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
 
     // No selection: erase the word just typed (and the spaces after it), type its
     // conversion and the same spaces.
-    private func retypeTyped(_ typed: (text: String, spaces: Int)) {
-        guard let r = DispatchQueue.main.sync(execute: { self.convert(typed.text) }) else {
+    private func retypeTyped(_ typed: (text: String, spaces: Int, strokes: [KeyStroke?])) {
+        guard let r = DispatchQueue.main.sync(execute: { self.convert(typed.text, strokes: typed.strokes) }) else {
             dbg("nothing to convert in typed \(typed.text.debugDescription)"); return
         }
         let spaces = String(repeating: " ", count: typed.spaces)

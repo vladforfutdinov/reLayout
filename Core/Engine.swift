@@ -239,11 +239,13 @@ public func convertWrong(_ text: String, src: LayoutMaps, dst: LayoutMaps, strok
 // src = the pre-switch layout fixes the prefix ("ghjсто" -> "просто"), src = the
 // current layout fixes the tail. A key that types a letter in `dst` (on Latin,
 // "[" is х) belongs to a run it touches ("[jhошо" -> "хорошо"); away from one it
-// stays punctuation ("ghjсто," keeps its comma). Returns nil if nothing changed.
-public func convertScriptRuns(_ text: String, src: LayoutMaps, dst: LayoutMaps) -> String? {
-    var acc = "", run = ""
+// stays punctuation ("ghjсто," keeps its comma). `strokes`: the keys that typed
+// `text` (see `transliterate`); a key is the same whatever layout it was typed on,
+// so a run converts through the keys pressed. Returns nil if nothing changed.
+public func convertScriptRuns(_ text: String, src: LayoutMaps, dst: LayoutMaps, strokes: [KeyStroke?] = []) -> String? {
+    var acc = "", run = "", runKeys: [KeyStroke?] = []
     func flush() {
-        if !run.isEmpty { acc += transliterate(run, from: src, to: dst); run = "" }
+        if !run.isEmpty { acc += transliterate(run, from: src, to: dst, strokes: runKeys); run = ""; runKeys = [] }
     }
     func isSrcLetter(_ ch: Character) -> Bool {
         ch.unicodeScalars.contains(where: src.isCyrillic ? isCyrLetter : isLatinLetter)
@@ -252,7 +254,9 @@ public func convertScriptRuns(_ text: String, src: LayoutMaps, dst: LayoutMaps) 
     for (i, ch) in chars.enumerated() {
         let joins = !ch.isLetter && mapsToWordChar(String(ch)[...], src: src, dst: dst, connectors: false)
             && (!run.isEmpty || (i + 1 < chars.count && isSrcLetter(chars[i + 1])))
-        if isSrcLetter(ch) || joins { run.append(ch) } else { flush(); acc.append(ch) }
+        if isSrcLetter(ch) || joins {
+            run.append(ch); runKeys.append(i < strokes.count ? strokes[i] : nil)
+        } else { flush(); acc.append(ch) }
     }
     flush()
     return acc == text ? nil : acc

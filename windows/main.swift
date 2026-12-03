@@ -74,11 +74,11 @@ func performRetype() {
 
 /// Nothing selected: backspaces the word just typed (and the spaces after it), types
 /// its conversion and the same spaces.
-private func retypeTyped(_ typed: (text: String, spaces: Int), cur: WinLayout) {
+private func retypeTyped(_ typed: (text: String, spaces: Int, strokes: [KeyStroke?]), cur: WinLayout) {
     guard !typed.text.isEmpty else { return }
     let enabled = WinLayout.installedList()
     guard let curIdx = enabled.firstIndex(where: { $0.id == cur.id }),
-          let plan = planRetype(typed.text, enabled: enabled, curIdx: curIdx, model: trigram) else { return }
+          let plan = planRetype(typed.text, enabled: enabled, curIdx: curIdx, model: trigram, strokes: typed.strokes) else { return }
     let spaces = String(repeating: " ", count: typed.spaces)
     sendBackspaces(typed.text.count + typed.spaces)
     guard typeText(plan.out + spaces, in: plan.dst) else { return }
@@ -149,7 +149,7 @@ private func performUndo(_ last: WinConversion) {
 // within a second would be DeepL's Ctrl+C-Ctrl+C trigger.
 private var lastEmptyProbe: DWORD = 0
 
-private func retypeViaClipboard(_ cur: WinLayout, typed: (text: String, spaces: Int)) {
+private func retypeViaClipboard(_ cur: WinLayout, typed: (text: String, spaces: Int, strokes: [KeyStroke?])) {
     let saved = saveClipboard()
     let seq = GetClipboardSequenceNumber()
     let text = readSelection()

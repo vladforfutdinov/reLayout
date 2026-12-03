@@ -151,8 +151,8 @@ func rememberSelection(_ s: String) {
 
 /// The word typed before the caret and the spaces after it, for the hotkey with
 /// nothing selected.
-func typedWord() -> (text: String, spaces: Int) {
-    onHook { run.hotkeyTarget }
+func typedWord() -> (text: String, spaces: Int, strokes: [KeyStroke?]) {
+    onHook { (run.hotkeyTarget.text, run.hotkeyTarget.spaces, run.hotkeyStrokes) }
 }
 
 /// Re-reads the preferences (at startup and whenever Settings changes them).

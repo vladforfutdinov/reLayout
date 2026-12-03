@@ -12,6 +12,18 @@ final class AutoRunTests: XCTestCase {
         text.map { run.feed(String($0), mapsToCyrillic: mapsToCyrillic) }.filter { $0 != .none }
     }
 
+    func testHotkeyStrokesFollowTheHotkeyTarget() {
+        let k: [KeyStroke] = (1...3).map { KeyStroke(keyCode: $0, mods: 0) }
+        var run = AutoRun()
+        _ = run.feed("a", stroke: k[0], mapsToCyrillic: noCyr); _ = run.feed("b", stroke: k[1], mapsToCyrillic: noCyr)
+        XCTAssertEqual(run.hotkeyStrokes, [k[0], k[1]])            // the word being typed
+        _ = run.feed(" ", stroke: k[2], mapsToCyrillic: noCyr)
+        XCTAssertTrue(run.hotkeyTarget == ("ab", 1))
+        XCTAssertEqual(run.hotkeyStrokes, [k[0], k[1]])            // the word before the spaces
+        run.remember("xy")
+        XCTAssertEqual(run.hotkeyStrokes, [])                     // a remembered text: unknown keys
+    }
+
     func testEndedKeepsTheStrokesOfTheWordThroughEdits() {
         let k: [KeyStroke] = (1...5).map { KeyStroke(keyCode: $0, mods: 0) }
         var run = AutoRun()

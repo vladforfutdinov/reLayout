@@ -38,6 +38,22 @@ final class EngineTests: XCTestCase {
                 FakeLayout(charToStroke: cC2S, strokeToChar: cS2C, isCyrillic: true, languageCode: "uk"))
     }
 
+    func testPlanRetypeAndScriptRunsFollowThePressedKeys() {
+        // ґ on ` (50) and Option+U (32) in Ukrainian-PC; the reverse map guessed Option+U (¨ on US).
+        let plain = KeyStroke(keyCode: 50, mods: 0), opt = KeyStroke(keyCode: 32, mods: 8)
+        let g = KeyStroke(keyCode: 5, mods: 0), h = KeyStroke(keyCode: 4, mods: 0), j = KeyStroke(keyCode: 38, mods: 0)
+        let uk = FakeLayout(charToStroke: ["ґ": opt, "п": g, "р": h, "о": j],
+                            strokeToChar: [plain: "ґ", opt: "ґ", g: "п", h: "р", j: "о"], isCyrillic: true, languageCode: "uk")
+        let us = FakeLayout(charToStroke: ["`": plain, "¨": opt, "g": g, "h": h, "j": j],
+                            strokeToChar: [plain: "`", opt: "¨", g: "g", h: "h", j: "j"], isCyrillic: false, languageCode: "en")
+        let model: (String) -> TrigramModel? = { _ in nil }
+        XCTAssertEqual(planRetype("ґґґ", enabled: [us, uk], curIdx: 1, model: model)?.out, "¨¨¨")
+        XCTAssertEqual(planRetype("ґґґ", enabled: [us, uk], curIdx: 1, model: model, strokes: [plain, plain, plain])?.out, "```")
+        // A mixed word: the Latin run "ghj" was typed on keys that are "про" on uk —
+        // here the reverse map says the same, so give the strokes a key the map does not: Option+U for the first letter.
+        XCTAssertEqual(convertScriptRuns("ghjсто", src: us, dst: uk, strokes: [opt, h, j, nil, nil, nil]), "ґросто")
+    }
+
     func testTransliterateFollowsThePressedKeyAndKeepsCase() {
         // Ukrainian-PC: ґ on ` (50) and Option+U (32); the reverse map guessed Option+U.
         let plain = KeyStroke(keyCode: 50, mods: 0), opt = KeyStroke(keyCode: 32, mods: 8), a = KeyStroke(keyCode: 0, mods: 0)

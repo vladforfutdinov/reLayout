@@ -27,6 +27,23 @@ public protocol LayoutMaps {
     var isCyrillic: Bool { get }
 }
 
+/// Builds a layout's two tables from samples of what each key stroke types, in any order.
+/// A character typed by several strokes maps back to the one with the numerically
+/// smallest `mods` (both platforms encode fewer modifiers as a smaller value), then
+/// the smallest key code; a stroke that types several strings keeps its first sample.
+public func layoutTables(_ samples: [(stroke: KeyStroke, text: String)])
+    -> (charToStroke: [String: KeyStroke], strokeToChar: [KeyStroke: String]) {
+    var c2s: [String: KeyStroke] = [:], s2c: [KeyStroke: String] = [:]
+    let ranked = samples.enumerated().sorted {
+        ($0.element.stroke.mods, $0.element.stroke.keyCode, $0.offset) < ($1.element.stroke.mods, $1.element.stroke.keyCode, $1.offset)
+    }.map(\.element)
+    for (stroke, text) in ranked {
+        if s2c[stroke] == nil { s2c[stroke] = text }
+        if c2s[text] == nil { c2s[text] = stroke }
+    }
+    return (c2s, s2c)
+}
+
 // MARK: - Transliteration
 //
 // char --(source.charToStroke)--> stroke --(target.strokeToChar)--> char

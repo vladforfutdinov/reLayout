@@ -195,14 +195,12 @@ final class Layout: AutoLayout {
         ]
         let opts = OptionBits(1 << kUCKeyTranslateNoDeadKeysBit) // resolve dead keys to standalone glyph
 
+        var samples: [(stroke: KeyStroke, text: String)] = []
         data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             guard let base = raw.baseAddress else { return }
             let layoutPtr = base.assumingMemoryBound(to: UCKeyboardLayout.self)
-            // modifiers outermost: a plain key wins the reverse map over any
-            // Option-layer duplicate on a lower key code (Ukrainian-PC puts ґ
-            // on both ` and Option+U; Option+U is ¨ on US)
-            for m in modsList {
-                for kc in UInt16(0)..<UInt16(128) {
+            for kc in UInt16(0)..<UInt16(128) {
+                for m in modsList {
                     var deadState: UInt32 = 0
                     var buf = [UniChar](repeating: 0, count: 8)
                     var len = 0
@@ -211,12 +209,11 @@ final class Layout: AutoLayout {
                     guard st == noErr, len > 0 else { continue }
                     let s = String(utf16CodeUnits: buf, count: len)
                     guard let f = s.unicodeScalars.first, f.value >= 0x20 else { continue } // skip control chars
-                    let stroke = KeyStroke(keyCode: kc, mods: m)
-                    if strokeToChar[stroke] == nil { strokeToChar[stroke] = s }
-                    if charToStroke[s] == nil { charToStroke[s] = stroke }
+                    samples.append((KeyStroke(keyCode: kc, mods: m), s))
                 }
             }
         }
+        (charToStroke, strokeToChar) = layoutTables(samples)
         if charToStroke.isEmpty { return nil }
         isCyrillic = strokeToChar.values.contains { $0.unicodeScalars.first.map(isCyrLetter) ?? false }
     }

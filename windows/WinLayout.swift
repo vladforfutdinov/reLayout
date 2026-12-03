@@ -91,7 +91,7 @@ final class WinLayout: AutoLayout {
     }
 
     private func build() {
-        // (mods index, shift?, altgr?) — simplest combo first so plain keys win.
+        // (mods index, shift?, altgr?)
         let combos: [(idx: UInt32, shift: Bool, altgr: Bool)] = [
             (0, false, false), (1, true, false), (2, false, true), (3, true, true),
         ]
@@ -106,6 +106,7 @@ final class WinLayout: AutoLayout {
             let scan = MapVirtualKeyExW(UINT(v), 0 /* MAPVK_VK_TO_VSC */, hkl)
             return scan == 0 ? nil : (vk: UINT(v), scan: scan)
         }
+        var samples: [(stroke: KeyStroke, text: String)] = []
         for c in combos {
             var state = [BYTE](repeating: 0, count: 256)
             if c.shift { state[Int(VK_SHIFT)] = 0x80 }
@@ -116,11 +117,10 @@ final class WinLayout: AutoLayout {
                 guard r > 0 else { continue }   // 0 = none, <0 = dead key: skip
                 let s = String(decoding: buf.prefix(Int(r)), as: UTF16.self)
                 guard let f = s.unicodeScalars.first, f.value >= 0x20 else { continue }
-                let stroke = KeyStroke(keyCode: UInt16(k.vk), mods: c.idx)
-                if strokeToChar[stroke] == nil { strokeToChar[stroke] = s }
-                if charToStroke[s] == nil { charToStroke[s] = stroke }
+                samples.append((KeyStroke(keyCode: UInt16(k.vk), mods: c.idx), s))
             }
         }
+        (charToStroke, strokeToChar) = layoutTables(samples)
         isCyrillic = strokeToChar.values.contains { $0.unicodeScalars.first.map(isCyrLetter) ?? false }
     }
 }

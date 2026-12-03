@@ -38,6 +38,17 @@ final class EngineTests: XCTestCase {
                 FakeLayout(charToStroke: cC2S, strokeToChar: cS2C, isCyrillic: true, languageCode: "uk"))
     }
 
+    func testLayoutTablesPreferPlainStrokeThenLowKeyCode() {
+        // Ukrainian-PC: ґ on Option+U (key 32), ` (50) and the ISO key (94), sampled key-major.
+        let t = layoutTables([
+            (KeyStroke(keyCode: 32, mods: 0), "г"), (KeyStroke(keyCode: 32, mods: 8), "ґ"),
+            (KeyStroke(keyCode: 94, mods: 0), "ґ"), (KeyStroke(keyCode: 50, mods: 0), "ґ"),
+        ])
+        XCTAssertEqual(t.charToStroke["ґ"], KeyStroke(keyCode: 50, mods: 0))
+        XCTAssertEqual(t.strokeToChar[KeyStroke(keyCode: 32, mods: 8)], "ґ")
+        XCTAssertEqual(t.strokeToChar.count, 4)
+    }
+
     func testTransliterate() {
         let (latin, cyr) = makeLayouts()
         XCTAssertEqual(transliterate("ghbdsn", from: latin, to: cyr), "привіт")

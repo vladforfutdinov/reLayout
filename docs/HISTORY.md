@@ -4,6 +4,15 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## v1.4.2 released
+
+- Tag `v1.4.2` on `f932eee` (notes `docs/release-notes/v1.4.2.md`, `-windows.md`); `main` pushed, `origin/main` = `f932eee`. Gate on `f932eee`: `run-tests.sh` 45 passed, `swift test` 170 passed. CI `build` (tag) and `core` green; release has dmg, zip, Windows setup + portable for x64 and arm64; `appcast.xml` on `gh-pages` serves 1.4.2 with the macOS notes.
+- Docs synced before the tag (`9e2223c`): ARCHITECTURE's engine section (`layoutTables`, conversion through pressed keys, the fallback), the macOS tap line, `WinLayout`; CLAUDE.md's algorithm line and `AutoRun` description.
+- Article materials: "Дополнение: v1.4.2" in `~/Own/articles/drafts/relayout-part3-engine/materials.md` (the ґ story, the two fixes, rejected designs, the spell-checker measurements and the competitor check).
+- Hand-tested by the owner on macOS before the push. Windows: VM tests and build only.
+
+---
+
 ## After v1.4.1 — the auto run converts through the keys pressed
 
 - `fae83ef`: owner's design, the program's original idea — convert the key the user pressed, not a key guessed from the character. `AutoRun` keeps a `KeyStroke` per character of the word and trail (`ended` = the keys of the word a boundary or Return just ended; Backspace and the rejoin after deleted spaces keep them in step). `transliterate` / `convertWrong` take `strokes:` and map `dst.strokeToChar[stroke]`, falling back to the reverse map where the platform knew no key; the character's case stays (Caps Lock on a plain key). The whole chain takes them: `decideAutoTarget`, `spellCheckedTarget`, `spellRepairedTarget`, `autoDecision`, `evaluateBoundary` (its `decide` closure now receives the strokes; the trail and bridged words convert through them), `enterFixPlan`. macOS feeds key code + Shift/Option from the tap and the gate's replay (the held key carries its code now); Windows feeds vk + Shift/AltGr from the hook (`autoFeed(altgr:)`). Default-empty parameters keep every string caller and fixture as it was.

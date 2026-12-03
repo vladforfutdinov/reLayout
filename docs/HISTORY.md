@@ -4,6 +4,13 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.1 — ґ on Ukrainian-PC converted to ¨
+
+- `6204c88`: the macOS layout builder iterated key codes outermost, so the reverse map kept the first key code that produced a character, whatever its modifiers. Ukrainian-PC has ґ on `, on the ISO key and on Option+U; Option+U (key code 32) came before ` (50) and won, and on US that stroke is the dead key ¨, so "ґґґ" became "¨¨¨". Modifiers now iterate outermost (plain, Shift, Option, both), as the Windows builder already did. Regression test in `macos/tests.swift` on the system Ukrainian-PC and US layouts; `run-tests.sh` 45 passed.
+- Owner's design note, recorded in `BACKLOG.md`: the auto run should carry the keystroke actually pressed next to each character and convert through it, not through the reverse map; the reverse map stays for the hotkey over a selection. Also in the backlog: typo repair in the right layout via the system spell checker ("чтото" → "что-то"; `NSSpellChecker` lists it first), with the competitor check (Punto has none, Caramba Pro claims one).
+
+---
+
 ## v1.4.1 released
 
 - Tag `v1.4.1` on `749b704` (notes `docs/release-notes/v1.4.1.md`, `-windows.md`); `main` pushed, `origin/main` = `f851976`. Gate on `a681dd6`: `run-tests.sh` 43 passed, `swift test` green. CI `build` (macOS + Windows x64/arm64) and `core` green; release has dmg, zip and Windows setup + portable for both arches; `appcast.xml` on `gh-pages` serves 1.4.1 with the notes.

@@ -84,3 +84,17 @@ The spell-check option today repairs one-letter typos only in words typed in the
 - Tests in `Tests/ReLayoutCoreTests/`: "чтото" → "что-то", "ктото" → "кто-то", a correctly spelled word untouched, a capitalized word untouched.
 - Check the Windows spell checker's guesses for the same words (depends on an installed Russian language pack); the feature may be macOS-only at first.
 - Risk to weigh before shipping: this duplicates the OS autocorrect; false positives on slang and names are limited by the existing gates (length, single one-edit candidate, `RevertWatch`).
+
+## Auto run carries the keystroke pressed, not only the character
+
+`AutoRun` stores the typed word as a `String`; conversion goes through the layout's reverse map `charToStroke`, which keeps one stroke per character and has to guess when a layout puts a character on several keys (Ukrainian-PC: ґ on `, the ISO key and Option+U; `6204c88` fixed the guess, not the guessing). Both platforms have the key code and modifiers in hand at the key event and throw them away.
+
+**Why:** the original idea of the program — convert the key the user pressed on the other layout. A recorded stroke needs no reverse lookup and cannot pick a duplicate on another key.
+
+**Steps:**
+- `AutoRun`: word as pairs (character, `KeyStroke`); `word` becomes the joined characters (trigrams, learned keys, spell check unchanged). Conversion of the run: `strokes.map { dst.strokeToChar[$0] ?? char }`.
+- Platforms feed the pair: macOS event tap (key code + carbon mods), Windows hook (vk + shift/AltGr state) — the same encoding `Layout` / `WinLayout` use for `KeyStroke`.
+- `decideAutoTarget` → `autoDecision` → `convertWrong`: a path that takes the conversion computed from strokes instead of computing it from the string; the hotkey over the typed word (`retypeSource` with nothing selected) uses the same path.
+- Dead keys: two key events make one character; store the stroke that completed it or fall back to the reverse map for that character.
+- Out of scope, reverse map stays: the hotkey over a selection, pasted text, a word typed before launch or after a click (the run is reset).
+- Tests: `AutoRunTests` fixtures become pairs; one test where the character is on two keys and only the pressed one converts.

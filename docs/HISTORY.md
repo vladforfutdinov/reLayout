@@ -4,6 +4,12 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.1 — the auto run converts through the keys pressed
+
+- `fae83ef`: owner's design, the program's original idea — convert the key the user pressed, not a key guessed from the character. `AutoRun` keeps a `KeyStroke` per character of the word and trail (`ended` = the keys of the word a boundary or Return just ended; Backspace and the rejoin after deleted spaces keep them in step). `transliterate` / `convertWrong` take `strokes:` and map `dst.strokeToChar[stroke]`, falling back to the reverse map where the platform knew no key; the character's case stays (Caps Lock on a plain key). The whole chain takes them: `decideAutoTarget`, `spellCheckedTarget`, `spellRepairedTarget`, `autoDecision`, `evaluateBoundary` (its `decide` closure now receives the strokes; the trail and bridged words convert through them), `enterFixPlan`. macOS feeds key code + Shift/Option from the tap and the gate's replay (the held key carries its code now); Windows feeds vk + Shift/AltGr from the hook (`autoFeed(altgr:)`). Default-empty parameters keep every string caller and fixture as it was.
+- Tests: `transliterate` follows the pressed key and keeps case, `convertWrong` by token offsets, `AutoRun.ended` through Backspace / second space / rejoin / an unknown key, `evaluateBoundary` hands the keys to `decide` and converts the trail through them; a mutant ignoring the strokes fails two of them. `swift test` 170, `run-tests.sh` 45, `e2e-mac-vm.sh` all passed (ABC + Ukrainian-PC); Windows VM (worktree `C:\src\rl-tables`): `swift test` 170 passed, `build-windows.ps1` built `ReLayoutWin.exe`. Hand-testing of the auto mode on either platform not done.
+- Left on the reverse map, in `BACKLOG.md`: the hotkey over the typed word (`planRetype`) and mixed-script words (`convertScriptRuns`).
+
 ## After v1.4.1 — ґ on Ukrainian-PC converted to ¨
 
 - `6204c88`: the macOS layout builder iterated key codes outermost, so the reverse map kept the first key code that produced a character, whatever its modifiers. Ukrainian-PC has ґ on `, on the ISO key and on Option+U; Option+U (key code 32) came before ` (50) and won, and on US that stroke is the dead key ¨, so "ґґґ" became "¨¨¨". Modifiers now iterate outermost (plain, Shift, Option, both), as the Windows builder already did. Regression test in `macos/tests.swift` on the system Ukrainian-PC and US layouts; `run-tests.sh` 45 passed.

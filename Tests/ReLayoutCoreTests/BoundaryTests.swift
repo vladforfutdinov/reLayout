@@ -36,7 +36,7 @@ final class BoundaryTests: XCTestCase {
         let (latin, cyr) = layouts()
         return evaluateBoundary(word: word, trail: "", cur: latin, enabled: [latin, cyr],
                                 run: &s.run, edits: &s.edits, learned: &s.learned, chainTarget: &s.chain,
-                                excluded: { excluded }, decide: { w, verdict in
+                                excluded: { excluded }, decide: { w, _, verdict in
             guard verdict(learnedKey(w)) != .keep, wrong.contains(w) || verdict(learnedKey(w)) == .convert
             else { return nil }
             return (cyr, transliterate(w, from: latin, to: cyr), false, false)
@@ -46,6 +46,26 @@ final class BoundaryTests: XCTestCase {
     private func fixText(_ a: BoundaryAction<L>) -> String? {
         if case .fix(let f, _) = a { return f.text }
         return nil
+    }
+
+    func testTheDecisionAndTheTrailGoThroughTheKeysPressed() {
+        let (latin, cyr) = layouts()
+        var s = State()
+        let g = latin.charToStroke["g"]!, h = latin.charToStroke["h"]!
+        for (c, st) in [("g", g), ("h", h), ("b", latin.charToStroke["b"]!), ("?", KeyStroke(keyCode: 10, mods: 0))] {
+            _ = s.run.feed(c, stroke: st, mapsToCyrillic: { _ in false })
+        }
+        _ = s.run.feed(" ", mapsToCyrillic: { _ in false })
+        var seen: [KeyStroke?] = []
+        let r = evaluateBoundary(word: "ghb", trail: "?", cur: latin, enabled: [latin, cyr],
+                                 run: &s.run, edits: &s.edits, learned: &s.learned, chainTarget: &s.chain,
+                                 excluded: { false }, decide: { _, strokes, _ in
+            seen = strokes
+            return (cyr, "при", false, false)
+        })
+        XCTAssertEqual(seen, [g, h, latin.charToStroke["b"]!])
+        // "?" is typed on the key that is "у" on the other layout: the trail follows the key.
+        XCTAssertEqual(fixText(r.action), "приу")
     }
 
     func testAWrongWordIsFixed() {
@@ -89,7 +109,7 @@ final class BoundaryTests: XCTestCase {
         var s = State()
         let r = evaluateBoundary(word: "hello", trail: "", cur: latin, enabled: [latin, cyr],
                                  run: &s.run, edits: &s.edits, learned: &s.learned, chainTarget: &s.chain,
-                                 excluded: { false }, decide: { w, _ in (cyr, w, false, false) })
+                                 excluded: { false }, decide: { w, _, _ in (cyr, w, false, false) })
         guard case .switchLayout(let t) = r.action else { return XCTFail("expected a switch") }
         XCTAssertTrue(t.isCyrillic)
     }

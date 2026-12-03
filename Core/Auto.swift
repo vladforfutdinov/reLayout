@@ -83,10 +83,12 @@ public func learnedKey(_ w: String) -> String {
 ///   a real word both ways (`autoAmbiguous`: convert only next to a neighbour);
 ///   nil to leave the word alone.
 ///   With `sameScript`, `out == w` means: the text is right, only the layout is wrong.
+///   - strokes: the keys that typed `w` (see `transliterate`).
 public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                                             model: (String) -> TrigramModel?,
                                             learned: (String) -> LearnedVerdict? = { _ in nil },
-                                            sameScript: Bool = false) -> (target: L, out: String, ambiguous: Bool)? {
+                                            sameScript: Bool = false,
+                                            strokes: [KeyStroke?] = []) -> (target: L, out: String, ambiguous: Bool)? {
     guard let curLang = cur.languageCode, let curModel = model(curLang) else { return nil }
     let targets = enabled.filter {
         $0.isCyrillic != cur.isCyrillic || (sameScript && $0.languageCode != curLang)
@@ -166,7 +168,7 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
         // itself ("мабуть" on the Russian layout); the caller then only switches
         // the layout. Across scripts an unchanged word is no conversion.
         let sameScript = t.isCyrillic == cur.isCyrillic
-        guard let out = convertWrong(w, src: cur, dst: t) ?? (sameScript ? w : nil), sameScript || out != w,
+        guard let out = convertWrong(w, src: cur, dst: t, strokes: strokes) ?? (sameScript ? w : nil), sameScript || out != w,
               let tLang = t.languageCode, let tModel = model(tLang) else { continue }
         // Read like the gate above: the script's common language counts on any of
         // its layouts ("c,jhrf" is Russian "сборка" typed for a Ukrainian layout).
@@ -226,7 +228,8 @@ public func spellCheckedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                                               decided: (target: L, out: String, ambiguous: Bool)?,
                                               model: (String) -> TrigramModel?,
                                               learned: (String) -> LearnedVerdict? = { _ in nil },
-                                              isWord: SpellCheck) -> (target: L, out: String, ambiguous: Bool)? {
+                                              isWord: SpellCheck,
+                                              strokes: [KeyStroke?] = []) -> (target: L, out: String, ambiguous: Bool)? {
     let typedLangs = scriptLanguages(cyrillic: cur.isCyrillic, enabled: enabled)
     if let d = decided {
         guard d.target.isCyrillic != cur.isCyrillic, learned(learnedKey(w)) != .convert else { return d }
@@ -240,7 +243,7 @@ public func spellCheckedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
           !isAbbreviation(w), let lang = cur.languageCode, let m = model(lang), m.score(w) < autoGarbage,
           spelledRight(w, in: typedLangs, isWord) == false else { return nil }
     for t in enabled where t.isCyrillic != cur.isCyrillic {
-        guard let out = convertWrong(w, src: cur, dst: t), out != w, out.allSatisfy(\.isLetter),
+        guard let out = convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter),
               spelledRight(out, in: scriptLanguages(cyrillic: t.isCyrillic, enabled: enabled), isWord) == true
         else { continue }
         return (t, out, false)
@@ -303,7 +306,8 @@ public func spellRepairedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L]
                                                decided: (target: L, out: String, ambiguous: Bool)?,
                                                model: (String) -> TrigramModel?,
                                                learned: (String) -> LearnedVerdict? = { _ in nil },
-                                               isWord: SpellCheck, guesses: SpellGuesses)
+                                               isWord: SpellCheck, guesses: SpellGuesses,
+                                               strokes: [KeyStroke?] = [])
     -> (target: L, out: String, ambiguous: Bool, repaired: Bool)? {
     let plain = decided.map { (target: $0.target, out: $0.out, ambiguous: $0.ambiguous, repaired: false) }
     // Punctuation that is a letter on the other layout counts as one ("[kr," is "хлкб").
@@ -314,7 +318,7 @@ public func spellRepairedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L]
     let targets = decided.map { [$0.target] } ?? enabled.filter { $0.isCyrillic != cur.isCyrillic }
     for t in targets where t.isCyrillic != cur.isCyrillic {
         let langs = scriptLanguages(cyrillic: t.isCyrillic, enabled: enabled)
-        guard let out = decided?.out ?? convertWrong(w, src: cur, dst: t), out != w, out.allSatisfy(\.isLetter),
+        guard let out = decided?.out ?? convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter),
               spelledRight(out, in: langs, isWord) == false,
               let fixed = repairedSpelling(out, langs: langs, isWord: isWord, guesses: guesses)
         else { continue }
@@ -654,6 +658,11 @@ public struct AutoRun {
     public private(set) var word = ""
     public private(set) var trail = ""
     public private(set) var previous: Previous?
+    /// The key strokes that typed the word and trail the last boundary or Return
+    /// ended, one per character (nil where the platform knew none): conversion goes
+    /// through the key pressed, not the reverse map's guess.
+    public private(set) var ended: [KeyStroke?] = []
+    private var wordKeys: [KeyStroke?] = [], trailKeys: [KeyStroke?] = []
     // Short words without a candidate typed after `previous` ("ot" in "nf ot
     // [fktgf": "ot" reads as English): they ride along when the chain commits on
     // a long candidate, rather than breaking it.
@@ -678,12 +687,14 @@ public struct AutoRun {
     /// and punctuation included) the hotkey's target as a whole. Any key drops it.
     public mutating func remember(_ text: String) {
         reset()
+        ended = []
         spacedWord = text
     }
 
     /// Ends the run; the previous word can no longer join a correction.
     public mutating func reset() {
-        word = ""; trail = ""; previous = nil; bridged = []; crossedTab = false; tooLong = false
+        word = ""; trail = ""; wordKeys = []; trailKeys = []
+        previous = nil; bridged = []; crossedTab = false; tooLong = false
         dropSpacedWord()
     }
 
@@ -692,18 +703,21 @@ public struct AutoRun {
     }
 
     /// Feeds the text one keystroke produced.
-    /// - Parameter mapsToCyrillic: true when the character is a letter on an
+    /// - Parameters:
+    ///   - stroke: the key pressed, when the platform knows it.
+    ///   - mapsToCyrillic: true when the character is a letter on an
     ///   enabled Cyrillic layout while a Latin one is active ("," is б), so ",skj"
     ///   buffers as "было" instead of breaking the word.
-    public mutating func feed(_ s: String, mapsToCyrillic: (Character) -> Bool) -> Event {
+    public mutating func feed(_ s: String, stroke: KeyStroke? = nil, mapsToCyrillic: (Character) -> Bool) -> Event {
         // A key that types nothing (Globe/fn — the layout switch itself, dead keys,
         // F-keys) must not break the run: switching layout mid-word is exactly the
         // case that has to keep "ghj" so "ghjсто" is judged as one word.
         if s.isEmpty { return .none }
         if s == "\r" || s == "\n" {
-            let ended = Event.enter(word: word, trail: trail)
+            let event = Event.enter(word: word, trail: trail)
+            endWord()
             reset()
-            return ended
+            return event
         }
         if s == " " || s == "\t" {
             tooLong = false
@@ -715,9 +729,10 @@ public struct AutoRun {
             } else if spaces > 0 || !spacedWord.isEmpty {
                 spaces += 1   // a remembered text gets its spaces counted too
             }
-            let ended = Event.boundary(word: word, trail: trail)
+            let event = Event.boundary(word: word, trail: trail)
+            endWord()
             word = ""; trail = ""   // the previous word stays for the short-word rule
-            return ended
+            return event
         }
         guard s.count == 1, let c = s.first else { reset(); return .none }
         dropSpacedWord()
@@ -727,7 +742,7 @@ public struct AutoRun {
         if c.isLetter || (trail.isEmpty && (mapsToCyrillic(c) || (isWordConnector(c) && !word.isEmpty))) {
             if !trail.isEmpty { reset() }   // "a?b": a new run
             guard !tooLong else { return .none }
-            word.append(c)
+            word.append(c); wordKeys.append(stroke)
             // Not a word (a hash, a pasted run): dropped whole until whitespace, never
             // cut to its tail, which a fix would erase and retype alone.
             if word.count > 64 { reset(); tooLong = true }
@@ -735,11 +750,17 @@ public struct AutoRun {
             // Punctuation that is not word material trails the word ("ltkfq?"); it
             // is judged only when whitespace follows, so "@" or "/" inside an address
             // or a path — never followed by whitespace — breaks nothing.
-            trail.append(c)
+            trail.append(c); trailKeys.append(stroke)
         } else {
             reset()   // digits, interior punctuation, navigation: the run ends
         }
         return .none
+    }
+
+    /// A boundary or Return ended the word: its strokes are kept for the decision.
+    private mutating func endWord() {
+        if !word.isEmpty || !trail.isEmpty { ended = wordKeys + trailKeys }
+        wordKeys = []; trailKeys = []
     }
 
     /// Backspace edits the word being typed, so the run follows it instead of
@@ -750,11 +771,15 @@ public struct AutoRun {
             // Deleting the last space rejoins the word: it is being typed again, and
             // the short-word rule must not pair it with itself.
             spaces -= 1
-            if spaces == 0 { word = spacedWord; trail = spacedTrail; previous = nil; dropSpacedWord() }
+            if spaces == 0 {
+                word = spacedWord; trail = spacedTrail; previous = nil; dropSpacedWord()
+                let known = ended.count == word.count + trail.count ? ended : Array(repeating: nil, count: word.count + trail.count)
+                wordKeys = Array(known.prefix(word.count)); trailKeys = Array(known.dropFirst(word.count))
+            }
             return
         }
-        if !trail.isEmpty { trail.removeLast(); return }
-        word = String(word.dropLast())
+        if !trail.isEmpty { trail.removeLast(); trailKeys.removeLast(); return }
+        word = String(word.dropLast()); wordKeys = Array(wordKeys.dropLast())
         if word.isEmpty { previous = nil }
     }
 

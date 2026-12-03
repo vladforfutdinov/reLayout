@@ -2174,9 +2174,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // only feeds it the cached models.
     /// - Returns: the decision; `repaired` = a typo in the conversion was fixed too.
     /// - Parameter verdict: the user's verdicts; the stored ones when nil.
-    func autoDecide(_ w: String, cur: Layout, enabled: [Layout], verdict: ((String) -> LearnedVerdict?)? = nil)
+    func autoDecide(_ w: String, strokes: [KeyStroke?] = [], cur: Layout, enabled: [Layout],
+                    verdict: ((String) -> LearnedVerdict?)? = nil)
         -> (target: Layout, out: String, ambiguous: Bool, repaired: Bool)? {
-        let r = autoDecision(w, cur: cur, enabled: enabled, model: trigram, learned: verdict ?? learnedVerdict,
+        let r = autoDecision(w, strokes: strokes, cur: cur, enabled: enabled, model: trigram, learned: verdict ?? learnedVerdict,
                              sameScript: autoSameScript, spell: autoSpell ? (isWord, { self.spellGuesses($0, $1) }) : nil)
         if r?.repaired == true { dbg("typo: \(w.debugDescription) -> \(r!.out.debugDescription)") }
         return r
@@ -2236,7 +2237,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // worker hands completion back with DispatchQueue.main.async.
     fileprivate var autoPending = 0     // retypes in flight (auto-correct or hotkey)
     // Keys swallowed while retyping (engine `KeyGate`): what they typed, Shift/Option, and the layout then.
-    fileprivate var gate = KeyGate<(s: String, flags: CGEventFlags, layout: String)>()
+    fileprivate var gate = KeyGate<(s: String, code: UInt16, flags: CGEventFlags, layout: String)>()
     fileprivate var dbgLastCode: Int64 = -1
     // A retype that hangs (unresponsive app, AX call stuck) must never freeze the
     // keyboard: past this the gate passes keys through even while in flight.
@@ -2417,7 +2418,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
                 // and delete keep flowing so nothing the user does can be stalled
                 // by a correction that hangs.
                 if me.autoPending > 0, !s.isEmpty {
-                    let key = (s: s, flags: event.flags.intersection([.maskShift, .maskAlternate]), layout: me.currentSourceID())
+                    let key = (s: s, code: UInt16(code), flags: event.flags.intersection([.maskShift, .maskAlternate]),
+                               layout: me.currentSourceID())
                     switch me.gate.key(key, at: ProcessInfo.processInfo.systemUptime) {
                     case .pass: break
                     case .hold:
@@ -2435,7 +2437,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
                 // The boundary key that starts a correction is swallowed too: it
                 // would otherwise travel to the app in parallel with the deletes we
                 // are already posting, and land inside them.
-                if me.autoFeed(s, flags: event.flags.intersection([.maskShift, .maskAlternate])) { return nil }
+                if me.autoFeed(s, code: UInt16(code), flags: event.flags.intersection([.maskShift, .maskAlternate])) { return nil }
             } else if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                 if let t = me.autoTap { CGEvent.tapEnable(tap: t, enable: true) }
             }
@@ -2476,8 +2478,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // delivered to the app — `autoCorrect` retypes it after the fix.
     // `flags` (Shift/Option) travel with a swallowed boundary so it is re-posted as
     // the same key: Shift+Return stays a newline instead of becoming "send".
+    // `code` + `flags` are the key pressed, in `Layout`'s stroke encoding: the run
+    // converts through it rather than guessing the key from the character.
     @discardableResult
-    fileprivate func autoFeed(_ s: String, flags: CGEventFlags = []) -> Bool {
+    fileprivate func autoFeed(_ s: String, code: UInt16, flags: CGEventFlags = []) -> Bool {
         // Any real keystroke after an (auto or hotkey) conversion ends its undo
         // window — the caret has moved on, so a later hotkey press should CONVERT
         // the new word, not revert the old fix. The undo hotkey itself is a
@@ -2485,7 +2489,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         endUndoWindow()
         dbg("feed \(s.debugDescription) buf=\(autoRun.word.debugDescription) "
             + "app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")")
-        let event = autoRun.feed(s, mapsToCyrillic: { self.feedsAsCyr(String($0)) })
+        let stroke = KeyStroke(keyCode: code, mods: (flags.contains(.maskShift) ? UInt32(shiftKey) >> 8 : 0)
+                                                  | (flags.contains(.maskAlternate) ? UInt32(optionKey) >> 8 : 0))
+        let event = autoRun.feed(s, stroke: stroke, mapsToCyrillic: { self.feedsAsCyr(String($0)) })
         guard autoMode else { return false }   // the buffer still serves the hotkey
         switch event {
         case .none:
@@ -2522,10 +2528,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // readable is followed up; everything else keeps plain Return behaviour.
     private func autoEnterFollowUp(word: String, trail: String, flags: CGEventFlags) {
         guard autoEnterNewline, !isAutoExcluded() else { return }
-        let enabled = Layout.enabledList()
+        let enabled = Layout.enabledList(), strokes = autoRun.ended
         guard let cur = enabled.first(where: { $0.id == currentSourceID() }),
-              let plan = enterFixPlan(word: word, trail: trail, cur: cur,
-                                      decide: { self.autoDecide($0, cur: cur, enabled: enabled) }),
+              let plan = enterFixPlan(word: word, trail: trail, cur: cur, strokes: strokes,
+                                      decide: { self.autoDecide($0, strokes: Array(strokes.prefix(word.count)),
+                                                                cur: cur, enabled: enabled) }),
               let el = focusedTextElement(), isEditable(el), let before = fieldSnapshot(el),
               before.tail.hasSuffix(plan.original) else { return }
         let srcSource = cur.source
@@ -2621,9 +2628,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             word: word, trail: trail, cur: cur, enabled: enabled,
             run: &autoRun, edits: &edits, learned: &words, chainTarget: &autoChainTarget,
             excluded: { let x = self.isAutoExcluded(); tExcluded = uptimeMs(); return x },
-            decide: { w, verdict in
+            decide: { w, strokes, verdict in
                 tLearn = uptimeMs()
-                return self.autoDecide(w, cur: cur, enabled: enabled, verdict: verdict)
+                return self.autoDecide(w, strokes: strokes, cur: cur, enabled: enabled, verdict: verdict)
             })
         if words != before { learned = words; refreshLearnedUI() }
         for lesson in lessons { dbg("learned by edit: \(lesson)") }
@@ -2692,7 +2699,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             if k.s == "\r" || k.s == "\n" {
                 // No Return follow-up here: its "before" read would race this very key.
                 autoRun.reset()
-            } else if autoFeed(k.s, flags: k.flags) { break }
+            } else if autoFeed(k.s, code: k.code, flags: k.flags) { break }
             worker.async { self.typeKey(k.s, flags: k.flags) }
         }
         worker.async { DispatchQueue.main.async { self.finishCorrection() } }

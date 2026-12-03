@@ -12,6 +12,26 @@ final class AutoRunTests: XCTestCase {
         text.map { run.feed(String($0), mapsToCyrillic: mapsToCyrillic) }.filter { $0 != .none }
     }
 
+    func testEndedKeepsTheStrokesOfTheWordThroughEdits() {
+        let k: [KeyStroke] = (1...5).map { KeyStroke(keyCode: $0, mods: 0) }
+        var run = AutoRun()
+        _ = run.feed("a", stroke: k[0], mapsToCyrillic: noCyr)
+        _ = run.feed("b", stroke: k[1], mapsToCyrillic: noCyr)
+        run.backspace(wide: false)
+        _ = run.feed("c", stroke: k[2], mapsToCyrillic: noCyr)
+        _ = run.feed(",", stroke: k[3], mapsToCyrillic: noCyr)
+        XCTAssertEqual(run.feed(" ", stroke: k[4], mapsToCyrillic: noCyr), .boundary(word: "ac", trail: ","))
+        XCTAssertEqual(run.ended, [k[0], k[2], k[3]])
+        _ = run.feed(" ", stroke: k[4], mapsToCyrillic: noCyr)   // a second space ends no word
+        XCTAssertEqual(run.ended, [k[0], k[2], k[3]])
+        run.backspace(wide: false); run.backspace(wide: false)   // rejoined: the strokes come back
+        _ = run.feed("\r", mapsToCyrillic: noCyr)
+        XCTAssertEqual(run.ended, [k[0], k[2], k[3]])
+        _ = run.feed("x", mapsToCyrillic: noCyr)   // a key the platform knows no stroke for
+        _ = run.feed(" ", mapsToCyrillic: noCyr)
+        XCTAssertEqual(run.ended, [nil])
+    }
+
     func testSpaceEndsAWordAndKeepsThePreviousOne() {
         var run = AutoRun()
         XCTAssertEqual(type("ghbdtn ", into: &run), [.boundary(word: "ghbdtn", trail: "")])

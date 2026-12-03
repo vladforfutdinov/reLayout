@@ -361,7 +361,7 @@ private let llProc: HOOKPROC = { nCode, wParam, lParam in
                 // AltGr is Ctrl+Alt together and types characters; either alone, or
                 // Win, makes the key a command.
                 if autoFeed(vk: vk, scan: WORD(truncatingIfNeeded: info.scanCode),
-                            shortcut: win || ctrl != alt, shift: mods & 4 != 0) {
+                            shortcut: win || ctrl != alt, shift: mods & 4 != 0, altgr: ctrl && alt) {
                     return 1
                 }
             }

@@ -5,26 +5,28 @@
 /// The auto-mode decision for a typed word: the trigram decision, refined by the
 /// system dictionary when spell checking is on.
 /// - Parameters:
+///   - strokes: the keys that typed `w` (see `transliterate`).
 ///   - spell: the platform's dictionary; nil when the spell-check option is off.
 ///     `guesses` returns nil when it ran out of time: a repair decided without
 ///     those suggestions is not trusted.
 /// - Returns: the decision; `repaired` = a typo in the conversion was fixed too
 ///   (never learned).
-public func autoDecision<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
+public func autoDecision<L: AutoLayout>(_ w: String, strokes: [KeyStroke?] = [], cur: L, enabled: [L],
                                       model: (String) -> TrigramModel?,
                                       learned: (String) -> LearnedVerdict?, sameScript: Bool,
                                       spell: (isWord: SpellCheck, guesses: (String, String) -> [String]?)?)
     -> (target: L, out: String, ambiguous: Bool, repaired: Bool)? {
-    let d = decideAutoTarget(w, cur: cur, enabled: enabled, model: model, learned: learned, sameScript: sameScript)
+    let d = decideAutoTarget(w, cur: cur, enabled: enabled, model: model, learned: learned, sameScript: sameScript,
+                             strokes: strokes)
     guard let spell else { return d.map { ($0.target, $0.out, $0.ambiguous, false) } }
     let s = spellCheckedTarget(w, cur: cur, enabled: enabled, decided: d, model: model, learned: learned,
-                               isWord: spell.isWord)
+                               isWord: spell.isWord, strokes: strokes)
     var overBudget = false
     let r = spellRepairedTarget(w, cur: cur, enabled: enabled, decided: s, model: model, learned: learned,
                                 isWord: spell.isWord, guesses: { word, lang in
         guard let g = spell.guesses(word, lang) else { overBudget = true; return [] }
         return g
-    })
+    }, strokes: strokes)
     if overBudget, r?.repaired == true { return s.map { ($0.target, $0.out, $0.ambiguous, false) } }
     return r
 }

@@ -19,15 +19,17 @@ public typealias AutoDecision<L> = (target: L, out: String, ambiguous: Bool, rep
 /// - Parameters:
 ///   - excluded: auto mode is off here (password field, excluded app); asked only
 ///     for a non-empty word.
-///   - decide: the decision for a word, given the user's verdicts as they stand
-///     after this boundary's lessons.
+///   - decide: the decision for a word, given the keys that typed it (`run.ended`)
+///     and the user's verdicts as they stand after this boundary's lessons.
 /// - Returns: the action, and the lessons applied (for the platform's trace).
 public func evaluateBoundary<L: AutoLayout>(
     word: String, trail: String, cur: L, enabled: [L],
     run: inout AutoRun, edits: inout EditLearning<L>, learned: inout LearnedWords, chainTarget: inout L?,
     excluded: () -> Bool,
-    decide: (_ word: String, _ verdict: @escaping (String) -> LearnedVerdict?) -> AutoDecision<L>?
+    decide: (_ word: String, _ strokes: [KeyStroke?], _ verdict: @escaping (String) -> LearnedVerdict?) -> AutoDecision<L>?
 ) -> (action: BoundaryAction<L>, lessons: [EditLesson]) {
+    let keys = run.ended.count == word.count + trail.count ? run.ended : []
+    let wordKeys = Array(keys.prefix(word.count)), trailKeys = Array(keys.dropFirst(word.count))
     // A non-word (a double space) or an excluded place breaks the chain, so a stale
     // short candidate cannot attach across the gap.
     guard !word.isEmpty, !excluded() else { run.noCandidate(); return (.none, []) }
@@ -45,12 +47,12 @@ public func evaluateBoundary<L: AutoLayout>(
         }
     }
     let verdicts = learned
-    guard let d = decide(word, { verdicts.verdict($0) }) else {
+    guard let d = decide(word, wordKeys, { verdicts.verdict($0) }) else {
         edits.leftAlone(word, cur: cur, enabled: enabled)
         // A short word the model reads as fine right after a chain word ("ot" in
         // "nf ot [fktgf") rides along with its reading in the chain's layout.
         if wordBody(word) <= 2, run.previous != nil, let t = chainTarget {
-            run.bridge(raw: word + trail, out: transliterate(word + trail, from: cur, to: t))
+            run.bridge(raw: word + trail, out: transliterate(word + trail, from: cur, to: t, strokes: keys))
         } else {
             run.noCandidate()
         }
@@ -62,7 +64,7 @@ public func evaluateBoundary<L: AutoLayout>(
         run.noCandidate()
         return (.switchLayout(d.target), lessons)
     }
-    let outTrail = transliterate(trail, from: cur, to: d.target)
+    let outTrail = transliterate(trail, from: cur, to: d.target, strokes: trailKeys)
     // The short-word rule: a 1-2 letter word waits for a neighbour.
     guard let fix = run.plan(raw: word + trail, out: d.out + outTrail, cyrillic: d.target.isCyrillic,
                              trusted: learned.verdict(learnedKey(word)) == .convert, ambiguous: d.ambiguous)
@@ -94,10 +96,12 @@ public func mayEditText(_ role: KeyRole) -> Bool {
 
 /// The fix for a word Return ended, made only once the field shows a new line.
 /// A short word is left alone: across a line break no preposition attaches to it.
+/// - Parameter strokes: the keys that typed `word + trail` (`AutoRun.ended`).
 /// - Returns: what the field should show for `word + trail` (`original`) and the
 ///   layout to type it in; nil when the word is short, right or ambiguous.
-public func enterFixPlan<L: LayoutMaps>(word: String, trail: String, cur: L,
+public func enterFixPlan<L: LayoutMaps>(word: String, trail: String, cur: L, strokes: [KeyStroke?] = [],
                                         decide: (String) -> AutoDecision<L>?) -> (original: String, text: String, target: L)? {
     guard wordBody(word) >= 3, let d = decide(word), !d.ambiguous else { return nil }
-    return (word + trail, d.out + transliterate(trail, from: cur, to: d.target), d.target)
+    let trailKeys = strokes.count == word.count + trail.count ? Array(strokes.dropFirst(word.count)) : []
+    return (word + trail, d.out + transliterate(trail, from: cur, to: d.target, strokes: trailKeys), d.target)
 }

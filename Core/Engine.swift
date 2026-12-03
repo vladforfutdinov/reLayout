@@ -50,11 +50,18 @@ public func layoutTables(_ samples: [(stroke: KeyStroke, text: String)])
 // Layout-driven, so the Option/AltGr layer (ß/æ <-> ы/э) resolves automatically —
 // no hand-coded character tables.
 
-public func transliterate(_ text: String, from src: LayoutMaps, to dst: LayoutMaps) -> String {
+/// - Parameter strokes: the key strokes that typed `text`, one per character where
+///   known (nil, or a shorter array, falls back to the reverse map). A pressed key
+///   is authoritative; the character's case is kept (Caps Lock types a capital on a
+///   plain stroke).
+public func transliterate(_ text: String, from src: LayoutMaps, to dst: LayoutMaps,
+                          strokes: [KeyStroke?] = []) -> String {
     var out = ""
-    for ch in text {
+    for (i, ch) in text.enumerated() {
         let key = String(ch)
-        if let stroke = src.charToStroke[key], let mapped = dst.strokeToChar[stroke] {
+        if i < strokes.count, let stroke = strokes[i], let mapped = dst.strokeToChar[stroke] {
+            out += ch.isUppercase && mapped.first?.isLowercase == true ? mapped.uppercased() : mapped
+        } else if let stroke = src.charToStroke[key], let mapped = dst.strokeToChar[stroke] {
             out += mapped
         } else {
             out += key
@@ -198,11 +205,15 @@ public func autoWordCore(_ w: String, src: LayoutMaps, dst: LayoutMaps) -> Subst
 // layout) — identified by script — and only those are converted to `dst`.
 //   src Cyrillic -> convert words containing Cyrillic
 //   src Latin    -> convert words with Latin letters (or src->dst Cyrillic-mapping, e.g. ß/æ)
+// `strokes`: the keys that typed `text` (see `transliterate`); a mixed-script word
+// is still converted by its characters.
 // Returns nil if nothing changed.
-public func convertWrong(_ text: String, src: LayoutMaps, dst: LayoutMaps) -> String? {
+public func convertWrong(_ text: String, src: LayoutMaps, dst: LayoutMaps, strokes: [KeyStroke?] = []) -> String? {
     var acc = ""
     for t in tokenize(text) {
         if t.first?.isWhitespace ?? false { acc += t; continue }
+        let at = text.distance(from: text.startIndex, to: t.startIndex)
+        let keys = Array(strokes.dropFirst(at).prefix(t.count))
         // Mid-word layout switch: a token carrying both scripts has only its
         // src-script runs converted — transliterating it whole would drag the
         // already-correct half through an unrelated layout.
@@ -216,7 +227,7 @@ public func convertWrong(_ text: String, src: LayoutMaps, dst: LayoutMaps) -> St
         } else {
             wrong = !hasCyr(t) && (hasLatin(t) || mapsToCyr(t, src: src, dst: dst))
         }
-        acc += wrong ? transliterate(String(t), from: src, to: dst) : String(t)
+        acc += wrong ? transliterate(String(t), from: src, to: dst, strokes: keys) : String(t)
     }
     return acc == text ? nil : acc
 }

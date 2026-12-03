@@ -38,6 +38,19 @@ final class EngineTests: XCTestCase {
                 FakeLayout(charToStroke: cC2S, strokeToChar: cS2C, isCyrillic: true, languageCode: "uk"))
     }
 
+    func testTransliterateFollowsThePressedKeyAndKeepsCase() {
+        // Ukrainian-PC: ґ on ` (50) and Option+U (32); the reverse map guessed Option+U.
+        let plain = KeyStroke(keyCode: 50, mods: 0), opt = KeyStroke(keyCode: 32, mods: 8), a = KeyStroke(keyCode: 0, mods: 0)
+        let uk = FakeLayout(charToStroke: ["ґ": opt, "ф": a], strokeToChar: [plain: "ґ", opt: "ґ", a: "ф"],
+                            isCyrillic: true, languageCode: "uk")
+        let us = FakeLayout(charToStroke: ["`": plain, "¨": opt, "a": a], strokeToChar: [plain: "`", opt: "¨", a: "a"],
+                            isCyrillic: false, languageCode: "en")
+        XCTAssertEqual(transliterate("ґґ", from: uk, to: us, strokes: [plain, nil]), "`¨")
+        XCTAssertEqual(transliterate("ґ", from: uk, to: us), "¨")   // no strokes: the reverse map
+        XCTAssertEqual(transliterate("Ф", from: uk, to: us, strokes: [a]), "A")   // Caps Lock: a capital on a plain key
+        XCTAssertEqual(convertWrong("ґ фґ", src: uk, dst: us, strokes: [plain, nil, a, plain]), "` a`")
+    }
+
     func testLayoutTablesPreferPlainStrokeThenLowKeyCode() {
         // Ukrainian-PC: ґ on Option+U (key 32), ` (50) and the ISO key (94), sampled key-major.
         let t = layoutTables([

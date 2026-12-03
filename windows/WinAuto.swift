@@ -213,11 +213,13 @@ private func mapsToCyrillic(_ ch: Character, cur: WinLayout) -> Bool {
 ///   - shortcut: Ctrl or Alt alone, or Win, is held — a command, not text. AltGr
 ///     (Ctrl+Alt together) types characters and is not a shortcut.
 ///   - shift: Shift is held, so a re-sent boundary keeps it.
+///   - altgr: Ctrl+Alt is held: the stroke's third layer in `WinLayout`.
 /// - Returns: true when the key must not reach the app — it is either held while a
 ///   fix is in flight, or the boundary key that the fix will retype itself.
 ///   - typed: what the key types, when already worked out (a replayed held key).
 ///   - replayed: a held key fed after its fix: it is not held again.
-func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, typed: String? = nil, replayed: Bool = false) -> Bool {
+func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, altgr: Bool = false, typed: String? = nil,
+              replayed: Bool = false) -> Bool {
     if correcting, !replayed {
         if vk == vkBack, gate.backspace(wide: shortcut) { return true }
         if vk == vkBack, shortcut { run.backspace(wide: true); return false }   // the held keys are dropped
@@ -275,7 +277,9 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, typed: String? 
     case vkSpace:  text = " "
     default:       text = typed ?? character(vk, scan, cur)
     }
-    let event = run.feed(text, mapsToCyrillic: { mapsToCyrillic($0, cur: cur) })
+    // The key pressed, in WinLayout's stroke encoding (plain, Shift, AltGr, both).
+    let stroke = KeyStroke(keyCode: UInt16(truncatingIfNeeded: vk), mods: (shift ? 1 : 0) | (altgr ? 2 : 0))
+    let event = run.feed(text, stroke: stroke, mapsToCyrillic: { mapsToCyrillic($0, cur: cur) })
     guard autoEnabled else { return false }   // the run still serves the hotkey
     switch event {
     case .none:
@@ -311,7 +315,8 @@ private func evaluate(word: String, trail: String, boundary: Int32, shift: Bool,
         word: word, trail: trail, cur: cur, enabled: WinLayout.installedList(),
         run: &run, edits: &edits, learned: &learned, chainTarget: &chainTarget,
         excluded: { autoExcluded() },
-        decide: { w, verdict in autoDecide(w, cur: cur, enabled: WinLayout.installedList(), verdict: verdict) })
+        decide: { w, strokes, verdict in
+            autoDecide(w, strokes: strokes, cur: cur, enabled: WinLayout.installedList(), verdict: verdict) })
     if learned != before { saveLearnedWords() }
     if !lessons.isEmpty { dwatch("learned by edit: \(lessons.count)") }
     switch action {
@@ -330,12 +335,13 @@ private func evaluate(word: String, trail: String, boundary: Int32, shift: Bool,
 
 /// The engine's `autoDecision` with this app's models, verdicts and dictionary.
 /// - Parameter verdict: the user's verdicts; the stored ones when nil.
-private func autoDecide(_ w: String, cur: WinLayout, enabled: [WinLayout], verdict: ((String) -> LearnedVerdict?)? = nil)
+private func autoDecide(_ w: String, strokes: [KeyStroke?] = [], cur: WinLayout, enabled: [WinLayout],
+                        verdict: ((String) -> LearnedVerdict?)? = nil)
     -> (target: WinLayout, out: String, ambiguous: Bool, repaired: Bool)? {
     // Suggestions run inside the keyboard hook, which Windows drops when it runs
     // long: past the budget the remaining languages are skipped.
     let deadline = GetTickCount64() + guessBudgetMs
-    let r = autoDecision(w, cur: cur, enabled: enabled, model: trigram, learned: verdict ?? learnedVerdict,
+    let r = autoDecision(w, strokes: strokes, cur: cur, enabled: enabled, model: trigram, learned: verdict ?? learnedVerdict,
                          sameScript: autoSameScript, spell: autoSpell ? (isWord, { word, lang in
         GetTickCount64() < deadline ? spellGuesses(word, lang) : nil
     }) : nil)
@@ -421,9 +427,11 @@ private var enterJob: EnterJob?
 /// submitted field means it is gone.
 /// - Returns: true when Return was held back.
 private func enterFollowUp(word: String, trail: String, cur: WinLayout, shift: Bool) -> Bool {
+    let strokes = run.ended
     guard autoEnterEnabled, !correcting, !autoExcluded(), !foregroundIsConsole(),
-          let plan = enterFixPlan(word: word, trail: trail, cur: cur,
-                                  decide: { autoDecide($0, cur: cur, enabled: WinLayout.installedList()) })
+          let plan = enterFixPlan(word: word, trail: trail, cur: cur, strokes: strokes,
+                                  decide: { autoDecide($0, strokes: Array(strokes.prefix(word.count)),
+                                                       cur: cur, enabled: WinLayout.installedList()) })
     else { return false }
     enterJob = EnterJob(word: plan.original, text: plan.text, target: plan.target, src: cur, shift: shift)
     gate.close(at: seconds())

@@ -4,6 +4,13 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## v1.4.3 released
+
+- Tag `v1.4.3` on `59cc638` (notes `docs/release-notes/v1.4.3.md`, `-windows.md`); `main` pushed, `origin/main` = `59cc638`. Gate on `59cc638`: `run-tests.sh` 45 passed, `swift test` 172 passed. CI `build` (tag) and `core` green; release has dmg, zip, Windows setup + portable for x64 and arm64; `appcast.xml` on `gh-pages` serves 1.4.3 with the macOS notes.
+- Docs synced before the tag (`b753d21`): ARCHITECTURE and CLAUDE.md say the hotkey's typed word and mixed-script words go through the pressed keys; the BACKLOG item is out.
+- Article materials: "Дополнение: v1.4.3" in `~/Own/articles/drafts/relayout-part3-engine/materials.md` (the remainder of stroke conversion, the three e2e scenarios, the cold-VM e2e timing).
+- Not hand-tested on either platform this time: unit, run-tests, mac e2e and the Windows VM build only.
+
 ## After v1.4.2 — the hotkey's typed word and mixed words through the keys pressed
 
 - `6c7f1d7`: the two places left on the reverse map after `fae83ef` take the keys too. `AutoRun.hotkeyStrokes` gives the keys of `hotkeyTarget` (the word being typed, else the word before the spaces via `ended`; empty for a remembered text). `planRetype`, `fixMixedWord`, `bestConversion` and `convertScriptRuns` take `strokes:`; a run of a mixed word converts through its keys, which are the same whatever layout they were typed on. Both platforms pass the strokes with the typed word (the typed tuple carries them). Only a selection and pasted text still go by characters.

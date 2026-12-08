@@ -760,8 +760,8 @@ public struct AutoRun {
         if c.isLetter || isMark || isNativeDigit || (trail.isEmpty && (mapsToCyrillic(c) || (isWordConnector(c) && !word.isEmpty))) {
             if !trail.isEmpty { reset() }   // "a?b": a new run
             guard !tooLong else { return .none }
-            // A mark joins the Character before it: two keys, so neither is the one
-            // key of that Character and it converts by the reverse map.
+            // A key that joins the Character before it (a Thai mark): two keys, so
+            // neither is the one key of that Character and it converts by the reverse map.
             let before = word.count
             word.append(c)
             if word.count > before { wordKeys.append(stroke) } else { wordKeys[wordKeys.count - 1] = nil }

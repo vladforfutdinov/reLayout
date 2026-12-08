@@ -230,6 +230,26 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertEqual(typedUnits("a\r\nb").count, 3)
     }
 
+    // Backspace counts per text taken from CoreFoundation's backward-deletion clusters.
+    func testTypedUnitsFollowBackspaceClusters() {
+        XCTAssertEqual(typedUnits("e\u{301}").count, 1)
+        XCTAssertEqual(typedUnits("за\u{301}мок").count, 5)
+        XCTAssertEqual(typedUnits("\u{1112}\u{1161}\u{11AB}").count, 1)
+        XCTAssertEqual(typedUnits("क्ष").count, 3)
+        XCTAssertEqual(typedUnits("بَ").count, 2)
+        XCTAssertEqual(typedUnits("שָׁ").count, 3)
+    }
+
+    // π sits on the Option layer of a Latin layout: it is not that layout's mistake.
+    func testOptionLayerLetterOfLatinLayoutIsLeftAlone() {
+        let optionP = KeyStroke(keyCode: 29, mods: 8)
+        var latin = abc, cyrillic = russianMac
+        latin.strokeToChar[optionP] = "π"; latin.charToStroke["π"] = optionP
+        cyrillic.strokeToChar[optionP] = "’"; cyrillic.charToStroke["’"] = optionP
+        XCTAssertNil(convertWrong("π", src: latin, dst: cyrillic))
+        XCTAssertEqual(convertWrong("ghbdtn π", src: latin, dst: cyrillic), "привет π")
+    }
+
     func testEraseCountsOneBackspacePerKey() {
         var thaiRun = AutoRun(), emojiRun = AutoRun()
         XCTAssertEqual(thaiRun.plan(raw: "้ำสสน", out: "hello", cyrillic: false, trusted: true)?.erase, 5)

@@ -183,9 +183,9 @@ func runThai() -> Int32 {
     expect("thai: undo erases the mark as its own key", "9jv", cyrillic: false)
 
     // RichEdit checks Thai sequences: a mark with no consonant under it never lands,
-    // so the field holds fewer characters than the keys pressed.
+    // so the field holds fewer characters than the keys pressed ("สสน" of "้ำสสน").
     reset("ab"); select(thai); type("hello"); hotkey()
-    expect("thai: a mark-first word leaves the text before it", "abhello", cyrillic: false)
+    expect("thai: a typed word with a mark is left alone, nothing erased", "abสสน", settle: 1200)
 
     reset(); select(thai); type("9j"); key(scanBackspace, down: true); key(scanBackspace, down: false); type("v"); hotkey()
     expect("thai: Backspace takes the mark alone", "9v", cyrillic: false)

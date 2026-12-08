@@ -61,7 +61,11 @@ func performRetype() {
 
     // The selection, else the word just typed (the auto-mode run) — never a guess
     // at text before the caret that we did not see typed (engine `retypeSource`).
-    let typed = typedWord()
+    var typed = typedWord()
+    // An edit control that checks Thai sequences drops a mark with no consonant under
+    // it: the keys seen are then more than the field holds, and erasing by them eats
+    // the text before the word.
+    if hasScriptMark(typed.text) { dwatch("hotkey: typed word has a script mark, not trusted"); typed = ("", 0, []) }
     let console = foregroundIsConsole()
     switch retypeSource(selection: console ? nil : readSelectedText(), hasTypedWord: !typed.text.isEmpty,
                         console: console, probeBlocked: GetTickCount() &- lastEmptyProbe < 1000) {

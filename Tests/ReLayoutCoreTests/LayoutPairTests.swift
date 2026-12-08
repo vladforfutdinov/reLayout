@@ -248,6 +248,16 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertEqual(typedUnits("\u{2C61}\u{301}").count, 1)
     }
 
+    func testScriptMarkIsToldFromAGeneralOne() {
+        XCTAssertTrue(hasScriptMark("้ำสสน"))
+        XCTAssertTrue(hasScriptMark("ต่อ"))
+        XCTAssertTrue(hasScriptMark("ำสส"))
+        XCTAssertFalse(hasScriptMark("สสน"))
+        XCTAssertFalse(hasScriptMark("ๅ๙/"))
+        XCTAssertFalse(hasScriptMark("e\u{301}"))
+        XCTAssertFalse(hasScriptMark("привет hello"))
+    }
+
     // Kana, Zhuyin and 2-Set Korean type a–z on Option: still not Latin layouts.
     func testLatinOnOptionLayerKeepsThirdScriptConversion() {
         var layout = thai

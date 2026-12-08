@@ -81,20 +81,32 @@ public func transliterate(_ text: String, from src: LayoutMaps, to dst: LayoutMa
     return out
 }
 
+// Combining Diacritical Marks and their extensions, Hangul medial/final jamo:
+// Backspace takes these with the letter under them; a script's own marks go alone.
+func isGeneralMark(_ u: Unicode.Scalar) -> Bool {
+    [0x0300...0x036F, 0x1160...0x11FF, 0x1AB0...0x1AFF, 0x1DC0...0x1DFF, 0x20D0...0x20FF, 0xFE20...0xFE2F]
+        .contains { ($0 as ClosedRange<UInt32>).contains(u.value) }
+}
+
+/// True when `text` holds a script's own combining mark (Thai ่ or ำ). A field that
+/// checks sequences may have refused that key, so the text is not known to be there.
+public func hasScriptMark(_ text: String) -> Bool {
+    text.unicodeScalars.contains { u in
+        let c = u.properties.generalCategory
+        return (c == .nonspacingMark || c == .spacingMark || u.value == 0x0E33 || u.value == 0x0EB3) && !isGeneralMark(u)
+    }
+}
+
 /// Splits `text` into what one key types and one Backspace erases.
 /// - Returns: one string per Character, except a cluster built from several keys
 ///   (Thai "ต่" is ต then ่), which gives one per scalar. A letter with general
 ///   combining marks or Hangul jamo, an emoji sequence and a line break stay whole.
 public func typedUnits<S: StringProtocol>(_ text: S) -> [String] {
-    // Combining Diacritical Marks and their extensions, Hangul medial/final jamo:
-    // Backspace takes these with the letter under them; a script's own marks go alone.
-    let joins: [ClosedRange<UInt32>] = [0x0300...0x036F, 0x1160...0x11FF, 0x1AB0...0x1AFF,
-                                        0x1DC0...0x1DFF, 0x20D0...0x20FF, 0xFE20...0xFE2F]
-    return text.flatMap { ch -> [String] in
+    text.flatMap { ch -> [String] in
         let scalars = ch.unicodeScalars
         let whole = scalars.count == 1 || ch.isNewline
             || scalars.contains { ($0.properties.isEmoji && $0.value > 0xFF) || $0.value == 0xFE0F }
-            || scalars.dropFirst().allSatisfy { u in joins.contains { $0.contains(u.value) } }
+            || scalars.dropFirst().allSatisfy(isGeneralMark)
         return whole ? [String(ch)] : scalars.map { String($0) }
     }
 }

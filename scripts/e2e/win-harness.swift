@@ -100,6 +100,8 @@ func select(_ h: HKL) {
 
 var latin: HKL!
 var failures = 0
+/// Run before the process exits, on an abort too.
+var cleanup: () -> Void = {}
 
 /// Stops the run rather than type into whatever window has focus instead.
 func requireFocus() {
@@ -114,6 +116,7 @@ func requireFocus() {
     var title = [WCHAR](repeating: 0, count: 128)
     GetWindowTextW(GetForegroundWindow(), &title, 128)
     say("ABORT the test window is not in the foreground (\(String(decodingCString: title, as: UTF16.self).debugDescription) is); nothing more is typed")
+    cleanup()
     ExitProcess(3)
 }
 
@@ -152,8 +155,8 @@ func loadLayout(_ klid: String) -> HKL? {
 }
 
 /// The hotkey with en-US and Thai Kedmanee as the only layouts (argument `thai`).
-/// The other loaded layouts are unloaded and stay so: scripts/e2e-win.ps1 puts the
-/// user's own list back after the pass.
+/// The other loaded layouts are unloaded, and Thai after the pass:
+/// scripts/e2e-win.ps1 then puts the user's own list back.
 func runThai() -> Int32 {
     pause(500)
     let before = layouts()
@@ -162,8 +165,9 @@ func runThai() -> Int32 {
         return 1
     }
     latin = l
-    let others = before.filter { ![0x0409, 0x041E].contains(lang($0)) }
-    others.forEach { UnloadKeyboardLayout($0) }
+    requireFocus()
+    cleanup = { select(latin); UnloadKeyboardLayout(thai) }
+    before.filter { ![0x0409, 0x041E].contains(lang($0)) }.forEach { UnloadKeyboardLayout($0) }
     pause(800)
     let now = layouts().map(lang)
     guard Set(now) == [0x0409, 0x041E] else {
@@ -356,6 +360,7 @@ SetFocus(edit)
 
 var worker: HANDLE? = CreateThread(nil, 0, { _ in
     let code = runScenarios()
+    cleanup()
     ExitProcess(UINT(bitPattern: code))
     return 0
 }, nil, 0, nil)

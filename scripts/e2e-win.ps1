@@ -85,7 +85,12 @@ try {
     Remove-Item $keyLog -ErrorAction SilentlyContinue   # it holds keystrokes
     & reg delete $prefs /f 2>$null | Out-Null
     if ($hadPrefs) { & reg import $backup 2>$null | Out-Null; Remove-Item $backup }
-    foreach ($t in 'relayout-e2e-app', 'relayout-e2e') { schtasks /delete /tn $t /f 2>$null | Out-Null }
+    if ($Thai) {
+        # The Thai pass swapped the session's loaded layouts: load the user's own list again.
+        Start-Interactive 'relayout-e2e-layouts' 'powershell -NoProfile -Command "Set-WinUserLanguageList (Get-WinUserLanguageList) -Force"'
+        Start-Sleep -Seconds 4
+    }
+    foreach ($t in 'relayout-e2e-app', 'relayout-e2e', 'relayout-e2e-layouts') { schtasks /delete /tn $t /f 2>$null | Out-Null }
     foreach ($p in $running) { Start-Interactive 'relayout-e2e-restore' "start `"`" `"$p`"" }
     if ($running) { Start-Sleep -Seconds 1; schtasks /delete /tn 'relayout-e2e-restore' /f 2>$null | Out-Null }
 }

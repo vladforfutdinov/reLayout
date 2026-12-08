@@ -111,7 +111,9 @@ func requireFocus() {
         SetForegroundWindow(mainWindow)
         pause(50)
     }
-    say("ABORT the test window is not in the foreground; nothing more is typed")
+    var title = [WCHAR](repeating: 0, count: 128)
+    GetWindowTextW(GetForegroundWindow(), &title, 128)
+    say("ABORT the test window is not in the foreground (\(String(decodingCString: title, as: UTF16.self).debugDescription) is); nothing more is typed")
     ExitProcess(3)
 }
 
@@ -150,7 +152,8 @@ func loadLayout(_ klid: String) -> HKL? {
 }
 
 /// The hotkey with en-US and Thai Kedmanee as the only layouts (argument `thai`).
-/// The other loaded layouts are unloaded for the pass and loaded again after it.
+/// The other loaded layouts are unloaded and stay so: scripts/e2e-win.ps1 puts the
+/// user's own list back after the pass.
 func runThai() -> Int32 {
     pause(500)
     let before = layouts()
@@ -161,13 +164,6 @@ func runThai() -> Int32 {
     latin = l
     let others = before.filter { ![0x0409, 0x041E].contains(lang($0)) }
     others.forEach { UnloadKeyboardLayout($0) }
-    defer {
-        select(latin)
-        // shortcut: a language's default layout comes back, not a variant of it; read
-        // HKCU\Keyboard Layout\Preload when a test machine keeps a variant.
-        for h in others { _ = loadLayout(String(format: "%08X", lang(h))) }
-        if !before.contains(thai) { UnloadKeyboardLayout(thai) }
-    }
     pause(800)
     let now = layouts().map(lang)
     guard Set(now) == [0x0409, 0x041E] else {

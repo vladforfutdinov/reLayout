@@ -452,7 +452,7 @@ func runAutoEnter() {
     guard let after = awaitSettledField(before: before, read: readFieldSnapshot,
                                         wait: { pumpWait(DWORD($0)) }),
           enterOutcome(before: before, after: after, word: job.word) == .newline else { return }
-    sendBackspaces(job.word.count + 1)   // the word and the line break
+    sendBackspaces(typedUnits(job.word).count + 1)   // the word and the line break
     guard typeText(job.text, in: job.target) else { return }   // also leaves target active
     sendKeyTap(Int32(vkReturn))
     recordConversion(original: job.word + "\r", typed: job.text + "\r", src: job.src, since: mark,

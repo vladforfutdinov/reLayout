@@ -23,7 +23,7 @@ public struct Conversion<Src, Dst> {
 
 /// What the next hotkey press does with the last conversion.
 public enum PressAgainStep<Src, Dst> {
-    /// Erase `erase` characters, type `type` in `dst`, then record `then`.
+    /// Press Backspace `erase` times (`typedUnits`), type `type` in `dst`, then record `then`.
     case retarget(erase: Int, type: String, dst: Dst, then: Conversion<Src, Dst>)
     /// Erase what was typed and put the original back (`Conversion.src`).
     case undo(Conversion<Src, Dst>)
@@ -61,6 +61,6 @@ public struct PressAgain<Src, Dst> {
         var then = c
         then.typed = n.out + c.suffix
         then.alternatives.removeFirst()
-        return .retarget(erase: c.typed.unicodeScalars.count, type: then.typed, dst: n.dst, then: then)
+        return .retarget(erase: typedUnits(c.typed).count, type: then.typed, dst: n.dst, then: then)
     }
 }

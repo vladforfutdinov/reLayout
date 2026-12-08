@@ -50,7 +50,8 @@ final class LayoutPairTests: XCTestCase {
     let georgian = Table("„1234567890-= | ქწერტყუიოპ[]\\ | ასდფგჰჯკლ;' | ზხცვბნმ,./")
     let greek = Table("`1234567890-= | ;ςερτυθιοπ[]\\ | ασδφγηξκλ΄' | ζχψωβνμ,./")
     let hebrew = Table(";1234567890-= | /׳קראטוןםפ][ֿ | שדגכעיחלךף, | זסבהנמצתץ.")
-    let thai = Table("_ๅ/-ภถุึคตจขช | ๆไำพะัีรนยบลฃ | ฟหกดเ้่าสวง | ผปแอิืทมใฝ")
+    let thai = Table("_ๅ/-ภถุึคตจขช | ๆไำพะัีรนยบลฃ | ฟหกดเ้่าสวง | ผปแอิืทมใฝ",
+                     shift: "%+๑๒๓๔ู฿๕๖๗๘๙ | ๐\"ฎฑธํ๊ณฯญฐ,ฅ | ฤฆฏโฌ็๋ษศซ. | ()ฉฮฺ์?ฒฬฦ")
     let arabic = Table("ـ١٢٣٤٥٦٧٨٩٠-= | ضصثقفغعهخحجة\\ | شسيبلاتنمك؛ | ظطذدزرو،./")
 
     // MARK: Latin <-> Latin
@@ -177,5 +178,65 @@ final class LayoutPairTests: XCTestCase {
             _ = run.feed(k, mapsToCyrillic: { mapsToOtherScriptLetter(String($0)[...], src: self.abc, dst: self.thai) })
         }
         XCTAssertEqual(run.word, "9jv")
+    }
+
+    // MARK: Thai marks: several keys, one Character
+
+    private func typed(_ keys: [String]) -> AutoRun {
+        var run = AutoRun()
+        for k in keys { _ = run.feed(k, stroke: thai.charToStroke[k], mapsToCyrillic: { _ in false }) }
+        return run
+    }
+
+    private func hotkeyOut(_ run: AutoRun) -> String? {
+        convertWrong(run.hotkeyTarget.text, src: thai, dst: abc, strokes: run.hotkeyStrokes)
+    }
+
+    func testThaiMarkKeepsStrokesAlignedWithCharacters() {
+        let run = typed(["ต", "่", "อ"])
+        XCTAssertEqual(run.hotkeyStrokes.count, 2)
+        XCTAssertEqual(hotkeyOut(run), "9jv")
+    }
+
+    func testBackspaceErasesOneThaiKey() {
+        var run = typed(["ต", "่"])
+        run.backspace(wide: false)
+        XCTAssertEqual(run.word, "ต")
+        _ = run.feed("อ", stroke: thai.charToStroke["อ"], mapsToCyrillic: { _ in false })
+        XCTAssertEqual(hotkeyOut(run), "9v")
+    }
+
+    func testThaiWordSurvivesSpaceAndBackspace() {
+        var run = typed(["ต", "่", "อ", " "])
+        XCTAssertEqual(hotkeyOut(run), "9jv")
+        run.backspace(wide: false)
+        XCTAssertEqual(run.word, "ต่อ")
+        XCTAssertEqual(hotkeyOut(run), "9jv")
+    }
+
+    func testSuperscriptDigitEndsTheWord() {
+        var run = AutoRun()
+        for k in ["m", "²"] { _ = run.feed(k, mapsToCyrillic: { _ in false }) }
+        XCTAssertEqual(run.word, "")
+    }
+
+    func testTypedUnitsAreKeysNotCharacters() {
+        XCTAssertEqual(typedUnits("ต่อ"), ["ต", "่", "อ"])
+        XCTAssertEqual(typedUnits("้ำสสน").count, 5)
+        XCTAssertEqual(typedUnits("привет").count, 6)
+        XCTAssertEqual(typedUnits("👍🏽").count, 1)
+        XCTAssertEqual(typedUnits("👨‍👩‍👧").count, 1)
+        XCTAssertEqual(typedUnits("1️⃣").count, 1)
+        XCTAssertEqual(typedUnits("a\r\nb").count, 3)
+    }
+
+    func testEraseCountsOneBackspacePerKey() {
+        var thaiRun = AutoRun(), emojiRun = AutoRun()
+        XCTAssertEqual(thaiRun.plan(raw: "้ำสสน", out: "hello", cyrillic: false, trusted: true)?.erase, 5)
+        XCTAssertEqual(emojiRun.plan(raw: "ghbdtn👍🏽", out: "привет👍🏽", cyrillic: true, trusted: true)?.erase, 7)
+        var again = PressAgain<Int, Int>()
+        again.record(Conversion(original: "9jv", typed: "ต่อ", src: 0, alternatives: [("x", 1)]), since: again.mark)
+        guard case .retarget(let erase, _, _, _)? = again.next() else { return XCTFail("no retarget") }
+        XCTAssertEqual(erase, 3)
     }
 }

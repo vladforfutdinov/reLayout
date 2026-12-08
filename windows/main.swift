@@ -80,7 +80,7 @@ private func retypeTyped(_ typed: (text: String, spaces: Int, strokes: [KeyStrok
     guard let curIdx = enabled.firstIndex(where: { $0.id == cur.id }),
           let plan = planRetype(typed.text, enabled: enabled, curIdx: curIdx, model: trigram, strokes: typed.strokes) else { return }
     let spaces = String(repeating: " ", count: typed.spaces)
-    sendBackspaces(typed.text.count + typed.spaces)
+    sendBackspaces(typedUnits(typed.text).count + typed.spaces)
     guard typeText(plan.out + spaces, in: plan.dst) else { return }
     resetAutoBuffer()
     recordConversion(original: typed.text + spaces, typed: plan.out + spaces, src: plan.src, since: retypeMark,
@@ -130,7 +130,7 @@ private func performUndo(_ last: WinConversion) {
     guard waitModifiersReleased() else { return }
     unlearn(last)
     resetAutoBuffer()
-    sendBackspaces(last.typed.count)
+    sendBackspaces(typedUnits(last.typed).count)
     // The original goes back in its own layout, which also stays active. A Tab
     // boundary goes back as the real key, like it was typed.
     if last.original.last == "\t" {

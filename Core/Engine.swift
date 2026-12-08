@@ -81,6 +81,20 @@ public func transliterate(_ text: String, from src: LayoutMaps, to dst: LayoutMa
     return out
 }
 
+/// Splits `text` into what one key types and one Backspace erases.
+/// - Returns: one string per Character, except a cluster built from several keys
+///   (Thai "ต่" is ต then ่), which gives one per scalar. An emoji sequence and a
+///   line break stay whole.
+public func typedUnits<S: StringProtocol>(_ text: S) -> [String] {
+    text.flatMap { ch -> [String] in
+        let scalars = ch.unicodeScalars
+        let whole = scalars.count == 1 || ch.isNewline || scalars.contains {
+            ($0.properties.isEmoji && $0.value > 0xFF) || $0.value == 0xFE0F || $0.value == 0x20E3
+        }
+        return whole ? [String(ch)] : scalars.map { String($0) }
+    }
+}
+
 // MARK: - Script detection
 
 public func isCyrLetter(_ u: Unicode.Scalar) -> Bool {

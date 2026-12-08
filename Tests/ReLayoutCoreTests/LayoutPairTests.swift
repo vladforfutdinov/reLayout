@@ -240,6 +240,22 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertEqual(typedUnits("שָׁ").count, 3)
     }
 
+    // Counted with NSTextView.deleteBackward: the mark decides, not the letter under it.
+    func testTypedUnitsSplitByTheMarkNotTheBase() {
+        XCTAssertEqual(typedUnits("a\u{E49}").count, 2)
+        XCTAssertEqual(typedUnits("\u{AC00}\u{11A8}").count, 1)
+        XCTAssertEqual(typedUnits("\u{561}\u{301}").count, 1)
+        XCTAssertEqual(typedUnits("\u{2C61}\u{301}").count, 1)
+    }
+
+    // Kana, Zhuyin and 2-Set Korean type a–z on Option: still not Latin layouts.
+    func testLatinOnOptionLayerKeepsThirdScriptConversion() {
+        var layout = thai
+        let optionA = KeyStroke(keyCode: 40, mods: 8)
+        layout.strokeToChar[optionA] = "a"; layout.charToStroke["a"] = optionA
+        XCTAssertEqual(convertWrong("้ำสสน", src: layout, dst: abc), "hello")
+    }
+
     // π sits on the Option layer of a Latin layout: it is not that layout's mistake.
     func testOptionLayerLetterOfLatinLayoutIsLeftAlone() {
         let optionP = KeyStroke(keyCode: 29, mods: 8)

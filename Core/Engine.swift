@@ -83,18 +83,18 @@ public func transliterate(_ text: String, from src: LayoutMaps, to dst: LayoutMa
 
 /// Splits `text` into what one key types and one Backspace erases.
 /// - Returns: one string per Character, except a cluster built from several keys
-///   (Thai "ต่" is ต then ่), which gives one per scalar. A Latin, Greek, Cyrillic
-///   or Hangul letter with its combining marks, an emoji sequence and a line break
-///   stay whole.
+///   (Thai "ต่" is ต then ่), which gives one per scalar. A letter with general
+///   combining marks or Hangul jamo, an emoji sequence and a line break stay whole.
 public func typedUnits<S: StringProtocol>(_ text: S) -> [String] {
-    text.flatMap { ch -> [String] in
+    // Combining Diacritical Marks and their extensions, Hangul medial/final jamo:
+    // Backspace takes these with the letter under them; a script's own marks go alone.
+    let joins: [ClosedRange<UInt32>] = [0x0300...0x036F, 0x1160...0x11FF, 0x1AB0...0x1AFF,
+                                        0x1DC0...0x1DFF, 0x20D0...0x20FF, 0xFE20...0xFE2F]
+    return text.flatMap { ch -> [String] in
         let scalars = ch.unicodeScalars
-        let first = scalars.first?.value ?? 0
-        // Latin, Greek and Cyrillic end at U+052F; their extensions and Hangul jamo follow.
-        let composed = first < 0x0530 || (0x1100...0x11FF).contains(first) || (0x1E00...0x1FFF).contains(first)
-        let whole = scalars.count == 1 || composed || ch.isNewline || scalars.contains {
-            ($0.properties.isEmoji && $0.value > 0xFF) || $0.value == 0xFE0F || $0.value == 0x20E3
-        }
+        let whole = scalars.count == 1 || ch.isNewline
+            || scalars.contains { ($0.properties.isEmoji && $0.value > 0xFF) || $0.value == 0xFE0F }
+            || scalars.dropFirst().allSatisfy { u in joins.contains { $0.contains(u.value) } }
         return whole ? [String(ch)] : scalars.map { String($0) }
     }
 }
@@ -143,10 +143,10 @@ public func mapsToConnector(_ ch: Character, src: LayoutMaps, dst: LayoutMaps) -
 // True if `w` holds a letter (or combining mark) of a script that is neither Latin
 // nor Cyrillic and that `src` itself types — Thai text on the Thai layout. Such a
 // token is src-script text the way Latin is on a Latin layout, so the hotkey may
-// retype it on `dst` ("้ำสนด" -> "hello"). A Latin layout's own π or µ (its Option
-// layer) is not such text.
+// retype it on `dst` ("้ำสนด" -> "hello"). A Latin layout (plain "a" on its base
+// layer) types π or µ on Option: not such text.
 func typesOtherScriptLetter(_ w: Substring, src: LayoutMaps) -> Bool {
-    src.charToStroke["a"] == nil && w.unicodeScalars.contains { u in
+    src.charToStroke["a"]?.mods != 0 && w.unicodeScalars.contains { u in
         !isLatinLetter(u) && !isCyrLetter(u)
             && (u.properties.isAlphabetic || u.properties.generalCategory == .nonspacingMark)
             && src.charToStroke[String(u)] != nil

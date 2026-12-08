@@ -4,6 +4,18 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.3 — Thai layout: PR #5 by tomzt, reworked on top
+
+- Outside contribution (github.com/vladforfutdinov/reLayout/pull/5, with the Thai localization in #4). Both sat a month unseen: the owner's account was not watching its own repo, so GitHub mailed only mentions and CI. #4 merged on GitHub as is.
+- #5 branched before `6c7f1d7` (typed word through the keys pressed) and merged without text conflicts, but no longer fit: a Thai mark typed as its own key joins the previous Character, while the run kept one key per keypress, so every later key shifted (ต ่ อ gave `9j`, not `9jv`). Its three commits are merged unchanged (`198c075`); the fixes sit on top on branch `thai-typed-word`.
+- Decision: the run's keys stay one per Character (everything in `Core/` slices them that way); a Character built from several keys carries no key and converts by the reverse map. The alternative, keys per scalar everywhere, touched `Boundary`, `convertWrong`, `convertScriptRuns`, `planRetype` and both apps for the same result.
+- Decision: Backspace counts go through one function, `typedUnits`. The PR counted unicode scalars, which over-erased emoji and decomposed Latin/Cyrillic after a retyped selection (press-again, undo). The rule was measured, not assumed: review counted presses of `NSTextView.deleteBackward` (and CoreFoundation's backward-deletion clusters agree). The mark decides, not the letter under it: a general combining mark (U+0300 block) or a Hangul jamo goes with its letter in one press, on Latin, Cyrillic, Armenian or Georgian alike; a script's own mark (Thai, Devanagari, Arabic, Hebrew) goes alone, even on a Latin letter. A first version keyed on the base letter's block and got both of those wrong. Chromium and Windows edit controls are not measured.
+- Narrowed from the PR: a native digit is a decimal digit (`²` on the French Windows layout no longer joins a word); text of a third script is wrong-layout text only on a layout with no plain `a` on its base layer (ABC's Option-layer π was being retyped; Kana, Zhuyin and 2-Set Korean type a–z on Option, so "types no `a` at all" was too strict). Windows erase counts use `typedUnits` too; the PR had left them on Characters.
+- Thai test fixture got its Shift layer from `UCKeyTranslate` on the real layout (the PR's digit test could not pass without it). On that layout Caps Lock types Latin; the app samples no Caps Lock layer.
+- Gate on the branch head: `swift test` 188 passed, `run-tests.sh` 45 passed, mac VM e2e 15 passed, Windows VM build ok. Two review rounds (Opus), each with mutants of the fix: all killed. Not tested with a real Thai layout by us: the author checks the dev build.
+
+---
+
 ## v1.4.3 released
 
 - Tag `v1.4.3` on `59cc638` (notes `docs/release-notes/v1.4.3.md`, `-windows.md`); `main` pushed, `origin/main` = `59cc638`. Gate on `59cc638`: `run-tests.sh` 45 passed, `swift test` 172 passed. CI `build` (tag) and `core` green; release has dmg, zip, Windows setup + portable for x64 and arm64; `appcast.xml` on `gh-pages` serves 1.4.3 with the macOS notes.

@@ -39,8 +39,8 @@ dist/        build output (.app/.dmg/.zip) — gitignored
 ./scripts/build.sh       # -> ReLayout.app (or "ReLayout (dev).app" for non-tag builds)
 ./scripts/run-tests.sh   # build & run unit tests (-DTESTING; entry point swaps to macos/tests.swift)
 ./scripts/e2e.sh         # macOS end-to-end: types into a test window against the dev build (hands off; needs Accessibility for the terminal)
-./scripts/e2e-mac-vm.sh  # the same in a macOS test VM over SSH (keyboard stays free; setup in docs/ARCHITECTURE.md)
-scripts/e2e-win.ps1      # on Windows: the same against dist\win built with -DebugLog (-Trace prints the key log on failure)
+./scripts/e2e-mac-vm.sh  # the same in a macOS test VM over SSH (keyboard stays free; setup in docs/ARCHITECTURE.md); RELAYOUT_E2E_THAI=1 for the Thai pass
+scripts/e2e-win.ps1      # on Windows: the same against dist\win built with -DebugLog (-Trace prints the key log on failure, -Thai runs the Thai pass)
 ./scripts/win-shots.sh   # screenshots of the Windows Settings / Per-app features / Learned windows (light + dark) from HEAD, built in the Windows VM
 ./scripts/demo-vm.sh setup|take       # demo take in the macOS VM: scripts/demo/scenario.swift played, screen + key/mouse log -> dist/demo/<take>/
 swift scripts/demo/render.swift dist/demo/<take> out.mov   # cut: camera zooms, cursor, keycaps, captions; then make-demo-gif.sh

@@ -52,6 +52,17 @@ Generate trigram models for ~40–60 langs (all Cyrillic + common Latin from the
 - Thresholds `autoGarbage`/`autoMargin` (`Core/Auto.swift`) and `calibrate.py` are tuned for ru/uk↔en only; new pairs reuse them un-recalibrated. Acceptable (cross-script detection is robust); a future task could extend `calibrate.py`.
 - Repo + `.app` grow ~9 MB.
 
+## Windows: check the typed word against the field before erasing it
+
+The hotkey's typed word is what the hook saw, not what the field took. A classic edit control that checks Thai sequences drops some keys (a mark with no consonant under it), so the two differ; for now Windows refuses a typed word that holds a script's own mark (`hasScriptMark` in `windows/main.swift`), which also refuses valid Thai words such as `ต่อ`.
+
+**Why:** Thai typed on the Thai layout and meant as English works on macOS and by selection on Windows, but not as a typed word there.
+
+**Steps:**
+- Read the text before the caret through UI Automation (`TextPattern`, the range before the selection) and compare its tail with the typed word; erase only on a match, and by the field's count.
+- Measure which controls drop keys: RichEdit does (e2e `-Thai`); EDIT, Chromium, WinUI are not measured.
+- Then drop the `hasScriptMark` refusal where the check is available.
+
 ## Windows: a triple-clicked line counts as no selection
 
 When UI Automation gives no text, Windows `readSelection` copies, and a copy that ends in a line break with no Chromium mark counts as "no selection": a line selected by triple click in such an app is ignored and the hotkey falls back to the typed word.

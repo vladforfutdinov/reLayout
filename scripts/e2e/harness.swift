@@ -9,8 +9,9 @@ let keyCodes: [Character: CGKeyCode] = [
     "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11,
     "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "[": 33, "i": 34,
     "p": 35, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, ",": 43, "n": 45, "m": 46, ".": 47,
-    " ": 49, "\r": 36, "\t": 48,
+    " ": 49, "\r": 36, "\t": 48, "1": 18, "2": 19, "9": 25,
 ]
+let kDelete: CGKeyCode = 51, kEquals: CGKeyCode = 24
 let kShift: CGKeyCode = 56
 let leftShiftDeviceBit = CGEventFlags(rawValue: 0x02)   // NX_DEVICELSHIFTKEYMASK
 
@@ -88,9 +89,10 @@ func click(_ h: Harness) {
     }
 }
 
-func enabledLayouts() -> [(id: String, source: TISInputSource)] {
+/// - Parameter installed: every installed layout, not only the enabled ones.
+func enabledLayouts(installed: Bool = false) -> [(id: String, source: TISInputSource)] {
     let filter = [kTISPropertyInputSourceType: kTISTypeKeyboardLayout] as CFDictionary
-    let list = TISCreateInputSourceList(filter, false).takeRetainedValue() as! [TISInputSource]
+    let list = TISCreateInputSourceList(filter, installed).takeRetainedValue() as! [TISInputSource]
     return list.compactMap { s in
         guard let p = TISGetInputSourceProperty(s, kTISPropertyInputSourceID) else { return nil }
         return (Unmanaged<CFString>.fromOpaque(p).takeUnretainedValue() as String, s)
@@ -214,10 +216,60 @@ func runPerf(_ h: Harness, _ n: Int) -> Int {
     return 0
 }
 
+/// The hotkey with ABC and Thai as the only layouts (RELAYOUT_E2E_THAI). The other
+/// enabled layouts are switched off for the pass and back on after it.
+func runThai(_ h: Harness, _ ids: [String]) -> Int {
+    let thai = "com.apple.keylayout.Thai"
+    let others = ids.filter { $0 != latin && $0 != thai }
+    func enable(_ id: String, _ on: Bool) {
+        onMain {
+            _ = enabledLayouts(installed: true).first { $0.id == id }
+                .map { on ? TISEnableInputSource($0.source) : TISDisableInputSource($0.source) }
+        }
+    }
+    select(latin)
+    enable(thai, true); others.forEach { enable($0, false) }
+    defer { others.forEach { enable($0, true) }; enable(thai, false); select(latin) }
+    pause(800)   // the app re-reads its layouts on the system's notification
+    let now = onMain { enabledLayouts().map(\.id) }
+    guard Set(now) == [latin, thai] else { print("SKIP  could not get \(latin) + Thai alone; have \(now)"); return 1 }
+    print("using \(latin) + \(thai)")
+
+    reset(h); type("9jv"); hotkey()
+    expect(h, "thai: typed 9jv becomes its Thai word", "ต่อ", layout: thai)
+    hotkey()
+    expect(h, "thai: undo erases the mark as its own key", "9jv", layout: latin)
+
+    reset(h); select(thai); type("hello"); hotkey()
+    expect(h, "thai: mark-first word typed on Thai becomes hello", "hello", layout: latin)
+    hotkey()
+    expect(h, "thai: undo puts the Thai keys back", "้ำสสน", layout: thai)
+
+    reset(h); select(thai); type("9j"); key(kDelete); type("v"); hotkey()
+    expect(h, "thai: Backspace takes the mark alone", "9v", layout: latin)
+
+    reset(h); select(thai); type("1"); key(kEquals, flags: .maskShift); type("2"); hotkey()
+    expect(h, "thai: a Thai digit stays in the word", "1+2", layout: latin)
+
+    reset(h, "ต่อ", selectAll: true); select(thai); hotkey()
+    expect(h, "thai: selection converts", "9jv", layout: latin)
+
+    reset(h); type("hello ")
+    expect(h, "thai: no auto-fix without a Thai model", "hello ", layout: latin, settle: 700)
+
+    print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
+    return failures
+}
+
 func runScenarios(_ h: Harness) -> Int {
     requireFocus(h)
     pause(300)
     let ids = onMain { enabledLayouts().map(\.id) }
+    if ProcessInfo.processInfo.environment["RELAYOUT_E2E_THAI"].map({ !$0.isEmpty }) ?? false,
+       let l = ids.first(where: { ["com.apple.keylayout.ABC", "com.apple.keylayout.US"].contains($0) }) {
+        latin = l
+        return runThai(h, ids)
+    }
     guard let l = ids.first(where: { ["com.apple.keylayout.ABC", "com.apple.keylayout.US"].contains($0) }),
           let c = ids.first(where: { $0.contains("Russian") || $0.contains("Ukrainian") }) else {
         print("SKIP  need ABC or U.S. and a Russian or Ukrainian layout enabled; have \(ids)")

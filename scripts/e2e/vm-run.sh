@@ -30,4 +30,4 @@ scripts/e2e/grant-tcc.sh "dist/ReLayout (dev).app" /usr/libexec/sshd-keygen-wrap
 # The SSH session is outside the GUI session; the GUI one has the window server.
 # sudo drops the environment: SDKROOT goes along explicitly.
 sudo launchctl asuser "$(id -u)" sudo -u "$(whoami)" env SDKROOT="${SDKROOT:-}" \
-    RELAYOUT_E2E_PERF="${RELAYOUT_E2E_PERF:-}" ./scripts/e2e.sh
+    RELAYOUT_E2E_PERF="${RELAYOUT_E2E_PERF:-}" RELAYOUT_E2E_THAI="${RELAYOUT_E2E_THAI:-}" ./scripts/e2e.sh

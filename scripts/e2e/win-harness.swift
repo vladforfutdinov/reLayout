@@ -15,8 +15,10 @@ let scans: [Character: WORD] = [
     "p": 0x19, "[": 0x1A, "a": 0x1E, "s": 0x1F, "d": 0x20, "f": 0x21, "g": 0x22, "h": 0x23, "j": 0x24,
     "k": 0x25, "l": 0x26, ";": 0x27, "'": 0x28, "z": 0x2C, "x": 0x2D, "c": 0x2E, "v": 0x2F, "b": 0x30,
     "n": 0x31, "m": 0x32, ",": 0x33, ".": 0x34, " ": 0x39, "\t": 0x0F, "\r": 0x1C,
+    "1": 0x02, "2": 0x03, "9": 0x0A,
 ]
 let scanCtrl: WORD = 0x1D, scanAlt: WORD = 0x38, scanLShift: WORD = 0x2A
+let scanRShift: WORD = 0x36, scanEquals: WORD = 0x0D, scanBackspace: WORD = 0x0E
 
 var mainWindow: HWND?
 var edit: HWND?
@@ -143,7 +145,68 @@ func expect(_ name: String, _ want: String, cyrillic: Bool? = nil, language: Int
     }
 }
 
+func loadLayout(_ klid: String) -> HKL? {
+    klid.withCString(encodedAs: UTF16.self) { LoadKeyboardLayoutW($0, 0) }
+}
+
+/// The hotkey with en-US and Thai Kedmanee as the only layouts (argument `thai`).
+/// The other loaded layouts are unloaded for the pass and loaded again after it.
+func runThai() -> Int32 {
+    pause(500)
+    let before = layouts()
+    guard let l = before.first(where: { lang($0) == 0x0409 }), let thai = loadLayout("0000041E") else {
+        say("SKIP  need en-US and the Thai layout; have \(before.map { String(lang($0), radix: 16) })")
+        return 1
+    }
+    latin = l
+    let others = before.filter { ![0x0409, 0x041E].contains(lang($0)) }
+    others.forEach { UnloadKeyboardLayout($0) }
+    defer {
+        select(latin)
+        // shortcut: a language's default layout comes back, not a variant of it; read
+        // HKCU\Keyboard Layout\Preload when a test machine keeps a variant.
+        for h in others { _ = loadLayout(String(format: "%08X", lang(h))) }
+        if !before.contains(thai) { UnloadKeyboardLayout(thai) }
+    }
+    pause(800)
+    let now = layouts().map(lang)
+    guard Set(now) == [0x0409, 0x041E] else {
+        say("SKIP  could not get en-US + Thai alone; have \(now.map { String($0, radix: 16) })")
+        return 1
+    }
+    say("layouts \(now.map { String($0, radix: 16) })")
+    let th = 0x041E
+
+    reset(); type("9jv"); hotkey()
+    expect("thai: typed 9jv becomes its Thai word", "ต่อ", language: th)
+    hotkey()
+    expect("thai: undo erases the mark as its own key", "9jv", cyrillic: false)
+
+    reset(); select(thai); type("hello"); hotkey()
+    expect("thai: mark-first word typed on Thai becomes hello", "hello", cyrillic: false)
+    hotkey()
+    expect("thai: undo puts the Thai keys back", "้ำสสน", language: th)
+
+    reset(); select(thai); type("9j"); key(scanBackspace, down: true); key(scanBackspace, down: false); type("v"); hotkey()
+    expect("thai: Backspace takes the mark alone", "9v", cyrillic: false)
+
+    reset(); select(thai); type("1")
+    key(scanRShift, down: true); key(scanEquals, down: true); key(scanEquals, down: false); key(scanRShift, down: false)
+    type("2"); hotkey()
+    expect("thai: a Thai digit stays in the word", "1+2", cyrillic: false)
+
+    reset("ต่อ", selectAll: true); select(thai); hotkey()
+    expect("thai: selection converts", "9jv", cyrillic: false)
+
+    reset(); type("hello ")
+    expect("thai: no auto-fix without a Thai model", "hello ", cyrillic: false, settle: 800)
+
+    say(failures == 0 ? "\nall passed" : "\n\(failures) failed")
+    return Int32(failures)
+}
+
 func runScenarios() -> Int32 {
+    if CommandLine.arguments.contains("thai") { return runThai() }
     pause(500)
     let all = layouts()
     guard let l = all.first(where: { lang($0) == 0x0409 }),

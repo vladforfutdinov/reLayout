@@ -6,7 +6,8 @@
 # Hands off the VM's keyboard and mouse while it runs.
 # -Trace: also turn on the dev build's key log and print it on failure.
 # -Spell: run with the spell-check option on, plus the scenarios only it decides.
-param([switch]$Trace, [switch]$Spell)
+# -Thai: the Thai pass instead (en-US + Thai Kedmanee alone for its duration).
+param([switch]$Trace, [switch]$Spell, [switch]$Thai)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Set-Location (Split-Path $PSScriptRoot)
@@ -62,7 +63,7 @@ try {
     if (-not (Get-Process ReLayoutWin -ErrorAction SilentlyContinue)) { throw 'ReLayoutWin did not start' }
     Start-Sleep -Seconds 2
     Remove-Item $log -ErrorAction SilentlyContinue
-    $mode = if ($Spell) { ' spell' } else { '' }
+    $mode = if ($Thai) { ' thai' } elseif ($Spell) { ' spell' } else { '' }
     Start-Interactive 'relayout-e2e' "`"$harness`"$mode > `"$log`" 2>&1"
 
     $deadline = (Get-Date).AddSeconds(180)

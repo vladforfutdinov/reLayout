@@ -25,6 +25,7 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 - `guardrails` workflow (from the unpushed `chore/guardrails-ci` of 2026-10-24): `jactionlint` 2.3.0 and `agnix` 0.59.3 on `main` and pull requests. No baseline: jactionlint finds nothing after the fixes, so any new finding fails. agnix flagged CLAUDE.md's link to the gitignored `docs/SNAPSHOT.md` on a clean clone; the path is now plain code instead of a link.
 - Reviewed by two reviewers (security; release path): no regression found, all pinned SHAs match their tags; their concurrency findings are fixed above. Not fixed, pre-existing: the gh-pages clones put the token in the remote URL (`pages/.git/config`, only repo code runs after), and a failed feed check or tap step after the Release exists skips `build-windows`.
 - Verified locally: `jactionlint` exit 0 and `agnix` exit 0 (0 errors, 0 warnings) on a clean worktree of HEAD plus the change. Not run on GitHub yet; `attach-windows` runs first on the next tag.
+- First run on GitHub: `core` green, `guardrails` red — agnix CC-HK-008: the committed `.claude/settings.json` ran `~/.claude/hooks/post-commit-history-drift.sh`, a script that exists only on the owner's Mac (local runs passed for that reason, clean worktree included). The hook moved to the gitignored per-clone `.claude/settings.local.json` and `.claude/settings.json` is gone; other clones and worktree sessions no longer run it. Reproduced and checked with agnix on a clean worktree under an empty `HOME`: 1 error before, 0 after.
 
 ## v1.4.3 released
 

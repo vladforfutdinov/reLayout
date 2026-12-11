@@ -296,7 +296,7 @@ func runThai(_ h: Harness, _ ids: [String]) -> Int {
     }
     select(latin)
     others.forEach { enable($0, false) }
-    cleanup = { others.forEach { enable($0, true) }; thaiLayouts.forEach { enable($0.id, false) }; select(latin) }
+    cleanup = { others.forEach { enable($0, true) }; thaiLayouts.forEach { enable($0.id, ids.contains($0.id)) }; select(latin) }
     defer { cleanup() }
     for t in thaiLayouts {
         thaiLayouts.filter { $0.id != t.id }.forEach { enable($0.id, false) }

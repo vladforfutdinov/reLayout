@@ -4,6 +4,11 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.3 — Thai pass over each Thai key map
+
+- The Thai e2e pass now runs once per Thai key map the OS ships, each alone with Latin: macOS Kedmanee, Pattachote and Thai-QWERTY (phonetic; its tone marks are on `[` and `'`, so a typed Thai word carries Latin punctuation keys), Windows Kedmanee and Pattachote (`0001041E`; Windows has no Thai-QWERTY; its non-ShiftLock variants `0002041E`/`0003041E` have the same keys and are left out). The macOS cleanup now leaves on a Thai layout that was on before the run. Each layout is one `ThaiLayout` entry: the same scenarios with that layout's keys. Key maps on macOS taken from `UCKeyTranslate`; on Windows the e2e run itself confirmed them (an SSH session has no desktop and cannot load a layout to sample).
+- Results: macOS 64/64 (22 Kedmanee, 21 each other: the Thai digit check is Kedmanee-only), Windows 43/43 — green on the first run, no bug found. Kept for coverage: the engine reads every layout from what the OS samples, and Thai-QWERTY is the only case of marks on punctuation keys. Windows deadline 360 → 600 s.
+
 ## After v1.4.3 — e2e hardened before the Thai release
 
 - Both harnesses gained the same scenarios: Backspace inside a word before the fix and before the hotkey, a capitalised word, a word in capitals left alone, a punctuation key inside a word and after it (`!`: Shift+/ gives `,` only on the PC layouts, `?` on Apple's Russian), a short word riding with the next one, a phrase, the hotkey on a word after text and its undo (text before the word must survive), no undo after a click, learning by revert (a fix erased and its word retyped on Latin stays kept, then and after a reset). macOS also got what only Windows had: a password field — twice: an `NSSecureTextField`, where the system's secure input hides the keys from the app, and a text view that only reports the `AXSecureTextField` subrole, where the keys reach the app and only its own `focusedIsSecureField` check keeps the word, the auto-correct on/off hotkey as a tap of Right Control (written by `e2e.sh`), the three-layout cycle as its own scenario when the main Cyrillic layout is Russian (with Ukrainian main the existing press-again check already is that cycle).

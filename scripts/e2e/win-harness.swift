@@ -200,7 +200,7 @@ func runThai() -> Int32 {
     cleanup = { select(latin); thai.map { _ = UnloadKeyboardLayout($0) } }
     for t in thaiLayouts {
         thai.map { _ = UnloadKeyboardLayout($0) }
-        thai = loadLayout(t.klid)
+        thai = loadLayout(t.klid).flatMap { lang($0) == 0x041E ? $0 : nil }   // no match loads the default layout
         pause(800)
         let now = layouts()
         guard let th = thai, Set(now.map(lang)) == [0x0409, 0x041E], now.count == 2 else {

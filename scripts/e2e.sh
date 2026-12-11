@@ -39,6 +39,11 @@ for k in autoLearned autoKept autoLearnCounts autoLearnCandidates autoExcludedAp
 done
 defaults write "$ID" autoMode -bool true
 defaults write "$ID" hkDefaultPinned -bool true   # not a Mac from before the default changed
+# The auto-correct on/off hotkey: a tap of Right Control (62), for the modifier-tap scenario.
+defaults write "$ID" autoHkType -int 1
+defaults write "$ID" autoHkChord -array -integer 62
+defaults write "$ID" autoHkTaps -int 1
+defaults write "$ID" autoHkDisplay -string "⌃"
 open "$APP"
 sleep 2
 

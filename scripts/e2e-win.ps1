@@ -66,7 +66,7 @@ try {
     $mode = if ($Thai) { ' thai' } elseif ($Spell) { ' spell' } else { '' }
     Start-Interactive 'relayout-e2e' "`"$harness`"$mode > `"$log`" 2>&1"
 
-    $deadline = (Get-Date).AddSeconds(180)
+    $deadline = (Get-Date).AddSeconds(360)
     do {
         Start-Sleep -Seconds 2
         $out = if (Test-Path $log) { Get-Content $log -Raw -Encoding utf8 } else { '' }

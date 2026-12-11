@@ -45,7 +45,7 @@ public enum LearnedVerdict: String { case convert, keep }
 /// Whether two enabled layouts share a script but not a language, both with a model:
 /// the only setup where `decideAutoTarget(sameScript: true)` can fire.
 public func hasSimilarLayouts<L: AutoLayout>(_ enabled: [L], model: (String) -> TrigramModel?) -> Bool {
-    let langs = enabled.compactMap { l in l.languageCode.flatMap { model($0) != nil ? ($0, l.isCyrillic) : nil } }
+    let langs = enabled.compactMap { l in l.languageCode.flatMap { model($0) != nil ? ($0, l.script) : nil } }
     return langs.contains { a in langs.contains { $0.1 == a.1 && $0.0 != a.0 } }
 }
 
@@ -91,7 +91,7 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                                             strokes: [KeyStroke?] = []) -> (target: L, out: String, ambiguous: Bool)? {
     guard let curLang = cur.languageCode, let curModel = model(curLang) else { return nil }
     let targets = enabled.filter {
-        $0.isCyrillic != cur.isCyrillic || (sameScript && $0.languageCode != curLang)
+        $0.script != cur.script || (sameScript && $0.languageCode != curLang)
     }
     guard !targets.isEmpty else { return nil }
 
@@ -112,7 +112,7 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
     // it. Languages typed on any layout of their script even when not enabled
     // (Russian on uk: "еще" -> "tot"; Ukrainian on ru: "лише" -> "kbit"; English
     // on pl: "but" -> "иге") always gate it: ru + uk for Cyrillic, en for Latin.
-    let langs = scriptLanguages(cyrillic: cur.isCyrillic, enabled: enabled)
+    let langs = scriptLanguages(cur.script, enabled: enabled)
     var sScript = sTyped
     for lang in langs {
         if let m = model(lang) { sScript = max(sScript, m.score(w)) }
@@ -126,10 +126,12 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
     // its Latin half maybe typed on punctuation keys ("[jhошо"). Other
     // punctuation-bearing mixed words are left alone — the shape gates below
     // reason about a single-script word.
-    let mixed = hasCyr(w[...]) && hasLatin(w[...]) && isMixedWordMaterial(w, enabled: enabled)
+    let mixed = isMixedScriptWord(w, enabled: enabled)
+    let wordScripts = scripts(of: w, among: Set(enabled.map(\.script)))
     var best: (L, String, Float, ambiguous: Bool)?
     for t in targets {
         if mixed {
+            guard wordScripts == [cur.script, t.script] else { continue }
             // Two readings: convert the pre-switch run into the current script
             // ("ghjсто" -> "просто", target stays `cur` — no layout switch), or
             // convert the current-layout run into `t`. Each is scored under the
@@ -167,12 +169,12 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
         // Same script: a word without the layouts' distinctive letters converts to
         // itself ("мабуть" on the Russian layout); the caller then only switches
         // the layout. Across scripts an unchanged word is no conversion.
-        let sameScript = t.isCyrillic == cur.isCyrillic
+        let sameScript = t.script == cur.script
         guard let out = convertWrong(w, src: cur, dst: t, strokes: strokes) ?? (sameScript ? w : nil), sameScript || out != w,
               let tLang = t.languageCode, let tModel = model(tLang) else { continue }
         // Read like the gate above: the script's common language counts on any of
         // its layouts ("c,jhrf" is Russian "сборка" typed for a Ukrainian layout).
-        let sAlt = max(tModel.score(out), model(t.isCyrillic ? "ru" : "en")?.score(out) ?? -.infinity)
+        let sAlt = max(tModel.score(out), scriptCommonLanguages[t.script]?.first.flatMap(model)?.score(out) ?? -.infinity)
         guard forced || sAlt > (pureFor ? autoPlausible : autoPunctPlausible) else { continue }
         let margin = sameScript ? autoSameScriptMargins[tLang] ?? autoSameScriptMargin : autoMargin
         let sGate = sameScript ? sTyped : sScript   // same-script: the target's own model is the alternative
@@ -193,9 +195,9 @@ public typealias SpellCheck = (_ word: String, _ lang: String) -> Bool?
 
 /// Languages typed on a script's layouts: the enabled ones plus the script's
 /// common languages, as in the cross-script gate of `decideAutoTarget`.
-public func scriptLanguages<L: AutoLayout>(cyrillic: Bool, enabled: [L]) -> [String] {
-    var langs = enabled.filter { $0.isCyrillic == cyrillic }.compactMap(\.languageCode)
-    langs += cyrillic ? ["ru", "uk"] : ["en"]
+public func scriptLanguages<L: AutoLayout>(_ script: Script, enabled: [L]) -> [String] {
+    var langs = enabled.filter { $0.script == script }.compactMap(\.languageCode)
+    langs += scriptCommonLanguages[script] ?? []
     var seen = Set<String>()
     return langs.filter { seen.insert($0).inserted }
 }
@@ -230,10 +232,10 @@ public func spellCheckedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                                               learned: (String) -> LearnedVerdict? = { _ in nil },
                                               isWord: SpellCheck,
                                               strokes: [KeyStroke?] = []) -> (target: L, out: String, ambiguous: Bool)? {
-    let typedLangs = scriptLanguages(cyrillic: cur.isCyrillic, enabled: enabled)
+    let typedLangs = scriptLanguages(cur.script, enabled: enabled)
     if let d = decided {
-        guard d.target.isCyrillic != cur.isCyrillic, learned(learnedKey(w)) != .convert else { return d }
-        let outLangs = scriptLanguages(cyrillic: d.target.isCyrillic, enabled: enabled)
+        guard d.target.script != cur.script, learned(learnedKey(w)) != .convert else { return d }
+        let outLangs = scriptLanguages(d.target.script, enabled: enabled)
         if spelledRight(w, in: typedLangs, isWord) == true, spelledRight(d.out, in: outLangs, isWord) == false {
             return nil
         }
@@ -242,9 +244,9 @@ public func spellCheckedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
     guard learned(learnedKey(w)) != .keep, w.count >= spellOverrideMinLetters, w.allSatisfy(\.isLetter),
           !isAbbreviation(w), let lang = cur.languageCode, let m = model(lang), m.score(w) < autoGarbage,
           spelledRight(w, in: typedLangs, isWord) == false else { return nil }
-    for t in enabled where t.isCyrillic != cur.isCyrillic {
+    for t in enabled where t.script != cur.script {
         guard let out = convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter),
-              spelledRight(out, in: scriptLanguages(cyrillic: t.isCyrillic, enabled: enabled), isWord) == true
+              spelledRight(out, in: scriptLanguages(t.script, enabled: enabled), isWord) == true
         else { continue }
         return (t, out, false)
     }
@@ -313,11 +315,11 @@ public func spellRepairedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L]
     // Punctuation that is a letter on the other layout counts as one ("[kr," is "хлкб").
     guard learned(learnedKey(w)) != .keep, w.count >= spellOverrideMinLetters,
           w.first?.isUppercase == false, let lang = cur.languageCode, let m = model(lang), m.score(w) < autoGarbage,
-          spelledRight(w, in: scriptLanguages(cyrillic: cur.isCyrillic, enabled: enabled), isWord) == false
+          spelledRight(w, in: scriptLanguages(cur.script, enabled: enabled), isWord) == false
     else { return plain }
-    let targets = decided.map { [$0.target] } ?? enabled.filter { $0.isCyrillic != cur.isCyrillic }
-    for t in targets where t.isCyrillic != cur.isCyrillic {
-        let langs = scriptLanguages(cyrillic: t.isCyrillic, enabled: enabled)
+    let targets = decided.map { [$0.target] } ?? enabled.filter { $0.script != cur.script }
+    for t in targets where t.script != cur.script {
+        let langs = scriptLanguages(t.script, enabled: enabled)
         guard let out = decided?.out ?? convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter),
               spelledRight(out, in: langs, isWord) == false,
               let fixed = repairedSpelling(out, langs: langs, isWord: isWord, guesses: guesses)
@@ -405,10 +407,12 @@ public struct EditLearning<L: AutoLayout> {
         corrected = (src, dst)
     }
 
-    /// `word` was left as typed on `cur`: watch for it being retyped in the other layout.
+    /// `word` was left as typed on `cur`: watch for it being retyped in another script's
+    /// layout, one whose script has built-in languages (`scriptCommonLanguages`) first.
     public mutating func leftAlone(_ word: String, cur: L, enabled: [L]) {
+        let others = enabled.filter { $0.script != cur.script }
         guard wordBody(word) >= 3, !isAbbreviation(word),
-              let t = enabled.first(where: { $0.isCyrillic != cur.isCyrillic }),
+              let t = others.first(where: { scriptCommonLanguages[$0.script] != nil }) ?? others.first,
               let conv = convertWrong(word, src: cur, dst: t) else { return }
         manual.corrected(conv, into: word)
         missed = word
@@ -466,33 +470,37 @@ public func hotkeyMisses<L: AutoLayout>(replaced: String, out: String, src: L, d
 public func fixMixedWord<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                                         model: (String) -> TrigramModel?,
                                         strokes: [KeyStroke?] = []) -> (out: String, dst: L, src: L)? {
-    guard hasCyr(w[...]), hasLatin(w[...]), isMixedWordMaterial(w, enabled: enabled) else { return nil }
+    guard isMixedScriptWord(w, enabled: enabled) else { return nil }
+    let wordScripts = scripts(of: w, among: Set(enabled.map(\.script)))
     var best: (out: String, dst: L, src: L, score: Float)?
     func offer(_ out: String?, dst: L, src: L) {
         guard let out, out != w, let lang = dst.languageCode, let m = model(lang) else { return }
         let score = m.score(out)
         if best == nil || score > best!.score { best = (out, dst, src, score) }
     }
-    for t in enabled where t.isCyrillic != cur.isCyrillic {
-        // Head reading: the other-script run predates the switch -> current layout.
-        offer(convertScriptRuns(w, src: t, dst: cur, strokes: strokes), dst: cur, src: t)
-        // Tail reading: what was typed on the current layout is the wrong half.
-        offer(convertScriptRuns(w, src: cur, dst: t, strokes: strokes), dst: t, src: cur)
+    // The current layout is one side when the word has its script; else any layout
+    // of the word's two scripts is.
+    let sides = wordScripts.contains(cur.script) ? [cur] : enabled.filter { wordScripts.contains($0.script) }
+    for s in sides {
+        for t in enabled where t.script != s.script && wordScripts.contains(t.script) {
+            // Head reading: the other-script run predates the switch -> current layout.
+            offer(convertScriptRuns(w, src: t, dst: s, strokes: strokes), dst: s, src: t)
+            // Tail reading: what was typed on the current layout is the wrong half.
+            offer(convertScriptRuns(w, src: s, dst: t, strokes: strokes), dst: t, src: s)
+        }
     }
     return best.map { ($0.out, $0.dst, $0.src) }
 }
 
 // MARK: - Hotkey: which layouts a selection converts between
 
-/// True when every char of `w` can be part of a word: a letter, a connector, or a
-/// key that types a letter on an enabled Cyrillic layout when typed on an enabled
-/// Latin one ("[" is х, "," is б).
-func isMixedWordMaterial<L: AutoLayout>(_ w: String, enabled: [L]) -> Bool {
-    let latin = enabled.filter { !$0.isCyrillic }, cyrillic = enabled.filter(\.isCyrillic)
+/// True when `w` has letters of exactly two of the enabled layouts' scripts and every
+/// char can be part of a word: a letter, a connector, or a key that joins a word on
+/// another enabled layout (`joinsWord`: "[" is х, "," is б).
+func isMixedScriptWord<L: AutoLayout>(_ w: String, enabled: [L]) -> Bool {
+    guard scripts(of: w, among: Set(enabled.map(\.script))).count == 2 else { return false }
     return w.allSatisfy { ch in
-        ch.isLetter || isWordConnector(ch) || latin.contains { l in
-            cyrillic.contains { mapsToWordChar(String(ch)[...], src: l, dst: $0, connectors: true) }
-        }
+        ch.isLetter || isWordConnector(ch) || enabled.contains { a in enabled.contains { joinsWord(ch, from: a, to: $0) } }
     }
 }
 
@@ -528,16 +536,17 @@ public func planRetype<L: AutoLayout>(_ text: String, enabled: [L], curIdx: Int,
     }
 
     // Switched after typing: the wrong layout is the text's, the target the current.
-    if !textHasScript(text, cyrillic: cur.isCyrillic),
-       let wrongCyr = dominantScript(text), wrongCyr != cur.isCyrillic {
-        let srcs = enabled.filter { $0.isCyrillic == wrongCyr }
+    let enabledScripts = Set(enabled.map(\.script))
+    if !textHasScript(text, cur.script, among: enabledScripts),
+       let wrong = dominantScript(text, among: enabledScripts), wrong != cur.script {
+        let srcs = enabled.filter { $0.script == wrong }
         let src = bestConversion(text, pairs: srcs.map { ($0, cur) }, model: model, strokes: strokes)?.src ?? srcs.first
         if let src, let out = convertWrong(text, src: src, dst: cur, strokes: strokes) {
             return (out, cur, src)
         }
     }
 
-    let targets = enabled.filter { $0.isCyrillic != cur.isCyrillic }
+    let targets = enabled.filter { $0.script != cur.script }
     let target = bestConversion(text, pairs: targets.map { (cur, $0) }, model: model, strokes: strokes)?.dst
         ?? pickTarget(text, enabled: enabled, curIdx: curIdx)
     if let out = convertWrong(text, src: cur, dst: target, strokes: strokes) { return (out, target, cur) }
@@ -610,16 +619,14 @@ public func pickTarget<L: LayoutMaps>(_ text: String, enabled: [L], curIdx: Int)
     return restTextLayout(text, enabled: enabled, curIdx: curIdx) ?? enabled[1]
 }
 
-/// The layout implied by the words of the other script in `text`, when exactly one
-/// enabled layout has that script.
+/// The layout implied by the words of another script in `text`, when they are of one
+/// script and exactly one enabled layout has it.
 private func restTextLayout<L: LayoutMaps>(_ text: String, enabled: [L], curIdx: Int) -> L? {
     let cur = enabled[curIdx]
-    let words = tokenize(text).filter { !($0.first?.isWhitespace ?? true) }
-    let otherScriptPresent = cur.isCyrillic
-        ? words.contains { !hasCyr($0) && hasLatin($0) }
-        : words.contains { hasCyr($0) }
-    guard otherScriptPresent else { return nil }
-    let candidates = enabled.indices.filter { $0 != curIdx && enabled[$0].isCyrillic != cur.isCyrillic }
+    let scripts = Set(enabled.map(\.script))
+    let others = Set(wordTokens(text).compactMap { wordScript($0, among: scripts) }).subtracting([cur.script])
+    guard others.count == 1, let other = others.first else { return nil }
+    let candidates = enabled.indices.filter { $0 != curIdx && enabled[$0].script == other }
     return candidates.count == 1 ? enabled[candidates[0]] : nil
 }
 
@@ -639,7 +646,7 @@ public struct AutoRun {
     public struct Previous: Equatable {
         public let raw: String        // as typed, still on screen
         public let out: String        // its conversion
-        public let cyrillic: Bool     // script of the conversion
+        public let script: Script       // script of the conversion
         public let committed: Bool    // true: retyped; false: a pending short candidate
     }
 
@@ -717,10 +724,10 @@ public struct AutoRun {
     /// Feeds the text one keystroke produced.
     /// - Parameters:
     ///   - stroke: the key pressed, when the platform knows it.
-    ///   - mapsToCyrillic: true when the character is a letter on an
-    ///   enabled Cyrillic layout while a Latin one is active ("," is б), so ",skj"
-    ///   buffers as "было" instead of breaking the word.
-    public mutating func feed(_ s: String, stroke: KeyStroke? = nil, mapsToCyrillic: (Character) -> Bool) -> Event {
+    ///   - mapsToLetter: true when the character types a letter on an enabled layout
+    ///   of another script (`mapsToOtherScript`: "," is б), so ",skj" buffers as
+    ///   "было" instead of breaking the word.
+    public mutating func feed(_ s: String, stroke: KeyStroke? = nil, mapsToLetter: (Character) -> Bool) -> Event {
         // A key that types nothing (Globe/fn — the layout switch itself, dead keys,
         // F-keys) must not break the run: switching layout mid-word is exactly the
         // case that has to keep "ghj" so "ghjсто" is judged as one word.
@@ -757,7 +764,7 @@ public struct AutoRun {
         // A native digit (Thai ๙) typed on its own key is word material too: on the
         // Thai layout "๙" is Shift+= and retypes as "+", never a word on its own.
         let isNativeDigit = !c.isASCII && c.unicodeScalars.allSatisfy { $0.properties.generalCategory == .decimalNumber }
-        if c.isLetter || isMark || isNativeDigit || (trail.isEmpty && (mapsToCyrillic(c) || (isWordConnector(c) && !word.isEmpty))) {
+        if c.isLetter || isMark || isNativeDigit || (trail.isEmpty && (mapsToLetter(c) || (isWordConnector(c) && !word.isEmpty))) {
             if !trail.isEmpty { reset() }   // "a?b": a new run
             guard !tooLong else { return .none }
             // A key that joins the Character before it (a Thai mark): two keys, so
@@ -823,19 +830,19 @@ public struct AutoRun {
     /// - Parameters:
     ///   - raw: the word plus its trail, as typed.
     ///   - out: their conversion.
-    ///   - cyrillic: the script of the conversion.
+    ///   - script: the script of the conversion.
     ///   - trusted: the user's own verdict (a learned word): fixed alone whatever its length.
     ///   - ambiguous: a long word that reads as a real word both ways: waits like a short one.
     /// - Returns: the correction, or nil when a short word waits for a neighbour.
-    public mutating func plan(raw: String, out: String, cyrillic: Bool, trusted: Bool = false,
+    public mutating func plan(raw: String, out: String, script: Script, trusted: Bool = false,
                               ambiguous: Bool = false) -> Fix? {
-        let fix = planFix(raw: raw, out: out, cyrillic: cyrillic, trusted: trusted, ambiguous: ambiguous)
+        let fix = planFix(raw: raw, out: out, script: script, trusted: trusted, ambiguous: ambiguous)
         if fix != nil { dropSpacedWord() }   // converted: nothing left for the hotkey
         return fix
     }
 
-    private mutating func planFix(raw: String, out: String, cyrillic: Bool, trusted: Bool, ambiguous: Bool) -> Fix? {
-        let chain = previous.flatMap { $0.cyrillic == cyrillic ? $0 : nil }
+    private mutating func planFix(raw: String, out: String, script: Script, trusted: Bool, ambiguous: Bool) -> Fix? {
+        let chain = previous.flatMap { $0.script == script ? $0 : nil }
         let bridge = chain == nil ? [] : bridged
         bridged = []
         // Everything retyped before this word: a pending short candidate (the
@@ -847,17 +854,17 @@ public struct AutoRun {
         }
         if trusted || (wordBody(raw) >= 3 && !ambiguous) {
             let swallow = chain.flatMap { $0.committed ? nil : ($0.raw, $0.out) }.map { [$0] } ?? []
-            previous = Previous(raw: raw, out: out, cyrillic: cyrillic, committed: true)
+            previous = Previous(raw: raw, out: out, script: script, committed: true)
             return fix(swallow + bridge)
         }
         if let p = chain {
-            previous = Previous(raw: raw, out: out, cyrillic: cyrillic, committed: true)
+            previous = Previous(raw: raw, out: out, script: script, committed: true)
             // A short word right after a committed conversion of the same script, or
             // two short candidates in a row ("пщ ещ"): one alone is a guess the
             // trigram cannot back, two agreeing neighbours are trusted together.
             return fix((p.committed ? [] : [(p.raw, p.out)]) + bridge)
         }
-        previous = Previous(raw: raw, out: out, cyrillic: cyrillic, committed: false)
+        previous = Previous(raw: raw, out: out, script: script, committed: false)
         return nil
     }
 }

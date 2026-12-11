@@ -40,3 +40,35 @@ final class ScriptTests: XCTestCase {
         XCTAssertEqual(layoutScript(table("йцab")), .cyrillic)
     }
 }
+
+extension ScriptTests {
+    struct L: AutoLayout {
+        var charToStroke: [String: KeyStroke] = [:]
+        var strokeToChar: [KeyStroke: String] = [:]
+        var script: Script
+        var languageCode: String?
+    }
+
+    func testAutoCorrectNeedsTwoScripts() {
+        let en = L(script: .latin, languageCode: "en"), de = L(script: .latin, languageCode: "de")
+        let ru = L(script: .cyrillic, languageCode: "ru"), th = L(script: .thai, languageCode: "th")
+        XCTAssertTrue(autoCorrectAvailable([en, ru]))
+        XCTAssertTrue(autoCorrectAvailable([ru, th]))
+        XCTAssertFalse(autoCorrectAvailable([en, de]))
+    }
+
+    func testWordScriptPrefersTheNonLatinScript() {
+        XCTAssertEqual(wordScript("ghjсто"), .cyrillic)
+        XCTAssertEqual(wordScript("hello"), .latin)
+        XCTAssertEqual(wordScript("ต่อ"), .thai)
+        XCTAssertNil(wordScript("๙"))        // a Thai digit is no letter
+        XCTAssertNil(wordScript("2024!"))
+        XCTAssertEqual(wordScript("ghbdtnπ", among: [.latin, .cyrillic]), .latin)   // Option-layer π
+    }
+
+    func testDominantScriptOfThaiText() {
+        XCTAssertEqual(dominantScript("้ำสสน ไม่"), .thai)
+        XCTAssertTrue(textHasScript("hello ต่อ", .thai))
+        XCTAssertFalse(textHasScript("hello", .thai))
+    }
+}

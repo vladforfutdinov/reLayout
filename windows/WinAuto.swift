@@ -173,7 +173,7 @@ func reloadAutoMode() {
     // Opening a dictionary takes seconds: a thread of its own waits for the spell
     // thread, so neither the hook nor the UI does. Checks asked meanwhile get "unknown".
     if spell {
-        let langs = scriptLanguages(cyrillic: true, enabled: all) + scriptLanguages(cyrillic: false, enabled: all)
+        let langs = Set(all.map(\.script)).flatMap { scriptLanguages($0, enabled: all) }
         startThread { warmSpellCheckers(langs) }
     }
 }
@@ -198,16 +198,6 @@ func toggleAutoMode() {
 
 /// Auto-correct is on and can act — what the Settings checkbox shows checked.
 func autoModeActive() -> Bool { onHook { autoEnabled } && WinLayout.crossScriptAvailable() }
-
-/// True when the character is a letter on an installed Cyrillic layout while a
-/// Latin one is active ("," is б), so ",skj" buffers as "было".
-private func mapsToCyrillic(_ ch: Character, cur: WinLayout) -> Bool {
-    guard !cur.isCyrillic else { return false }
-    return WinLayout.installedList().contains {
-        $0.isCyrillic ? mapsToWordChar(String(ch)[...], src: cur, dst: $0, connectors: true)
-                      : ($0.id != cur.id && mapsToOtherScriptLetter(String(ch)[...], src: cur, dst: $0))
-    }
-}
 
 /// Feeds one key press to the run.
 /// - Parameters:
@@ -280,7 +270,7 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, altgr: Bool = f
     }
     // The key pressed, in WinLayout's stroke encoding (plain, Shift, AltGr, both).
     let stroke = KeyStroke(keyCode: UInt16(truncatingIfNeeded: vk), mods: (shift ? 1 : 0) | (altgr ? 2 : 0))
-    let event = run.feed(text, stroke: stroke, mapsToCyrillic: { mapsToCyrillic($0, cur: cur) })
+    let event = run.feed(text, stroke: stroke, mapsToLetter: { mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList()) })
     guard autoEnabled else { return false }   // the run still serves the hotkey
     switch event {
     case .none:

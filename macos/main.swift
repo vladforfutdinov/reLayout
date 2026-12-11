@@ -916,12 +916,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
 
     @objc private func quit() { NSApp.terminate(nil) }
 
-    // Auto-correct only tells scripts apart (Cyrillic vs Latin); with every enabled
-    // layout in one script it never fires, so the checkbox is shown off and disabled.
-    // The stored preference is kept for when a layout of the other script returns.
+    // Auto-correct only converts between scripts; with every enabled layout in one
+    // script it never fires, so the checkbox is shown off and disabled. The stored
+    // preference is kept for when a layout of another script returns.
     private var autoAvailable: Bool {
-        let enabled = Layout.enabledList()
-        return enabled.contains { $0.isCyrillic } && enabled.contains { !$0.isCyrillic }
+        autoCorrectAvailable(Layout.enabledList())
     }
 
     private func updateAutoAvailability() {
@@ -2493,7 +2492,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             + "app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")")
         let stroke = KeyStroke(keyCode: code, mods: (flags.contains(.maskShift) ? UInt32(shiftKey) >> 8 : 0)
                                                   | (flags.contains(.maskAlternate) ? UInt32(optionKey) >> 8 : 0))
-        let event = autoRun.feed(s, stroke: stroke, mapsToCyrillic: { self.feedsAsCyr(String($0)) })
+        let event = autoRun.feed(s, stroke: stroke, mapsToLetter: { self.mapsToLetter($0) })
         guard autoMode else { return false }   // the buffer still serves the hotkey
         switch event {
         case .none:
@@ -2608,14 +2607,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // Cyrillic layout enabled, such a char is word material ("было" arrives as
     // ",skj"), not a word boundary. Decided by the live layout maps, not a char
     // table, so any layout pair works. autoDecide re-vets the full word's shape.
-    private func feedsAsCyr(_ s: String) -> Bool {
+    private func mapsToLetter(_ ch: Character) -> Bool {
         let enabled = Layout.enabledList()
-        guard let cur = enabled.first(where: { $0.id == currentSourceID() }),
-              !cur.isCyrillic else { return false }
-        return enabled.contains {
-            $0.isCyrillic ? mapsToWordChar(s[...], src: cur, dst: $0, connectors: true)
-                          : ($0.id != cur.id && mapsToOtherScriptLetter(s[...], src: cur, dst: $0))
-        }
+        guard let cur = enabled.first(where: { $0.id == currentSourceID() }) else { return false }
+        return mapsToOtherScript(ch, cur: cur, enabled: enabled)
     }
 
     @discardableResult
@@ -3050,9 +3045,9 @@ enum ReLayoutApp {
     private static func runSelfTest() {
         func short(_ l: Layout) -> String { l.id.replacingOccurrences(of: "com.apple.keylayout.", with: "") }
         let enabled = Layout.enabledList()
-        print("enabled:", enabled.map { "\(short($0))\($0.isCyrillic ? "(cyr)" : "")" }.joined(separator: ", "))
+        print("enabled:", enabled.map { "\(short($0))(\($0.script))" }.joined(separator: ", "))
         let byId = Dictionary(uniqueKeysWithValues: enabled.map { ($0.id, $0) })
-        let ukr = byId.values.first { $0.isCyrillic }
+        let ukr = byId.values.first { $0.script == .cyrillic }
         let abc = byId["com.apple.keylayout.ABC"]
         guard let ukr, let abc else { return }
         let pairs: [(String, Layout, Layout)] = [("ABC->UKR", abc, ukr), ("UKR->ABC", ukr, abc)]

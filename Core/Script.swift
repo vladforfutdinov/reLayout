@@ -83,3 +83,45 @@ public func layoutScript(_ strokeToChar: [KeyStroke: String]) -> Script {
     return majority(strokeToChar.filter { $0.key.mods == 0 }.map(\.value))
         ?? majority(Array(strokeToChar.values)) ?? .common
 }
+
+/// The script of `u` when it is a letter or a combining mark; nil for digits, punctuation
+/// and symbols of any script (Thai ๙ and ฿ included).
+public func letterScript(_ u: Unicode.Scalar) -> Script? {
+    let p = u.properties
+    guard p.isAlphabetic || p.generalCategory == .nonspacingMark || p.generalCategory == .spacingMark else { return nil }
+    return scriptOf(u)
+}
+
+/// True when `w` holds a letter of script `s`.
+public func has<S: StringProtocol>(_ w: S, _ s: Script) -> Bool {
+    w.unicodeScalars.contains { letterScript($0) == s }
+}
+
+/// The scripts of the letters in `w`; with `among`, only those (a stray Option-layer π
+/// in Latin text is no Greek word when no Greek layout is enabled).
+public func scripts<S: StringProtocol>(of w: S, among: Set<Script>? = nil) -> Set<Script> {
+    Set(w.unicodeScalars.compactMap(letterScript)).filter { among?.contains($0) ?? true }
+}
+
+/// The script a word is written in: a non-Latin one when it has any such letter (Latin
+/// letters turn up in any text), the most frequent of them when several; else Latin;
+/// nil without letters. `among` limits the scripts counted, as in `scripts(of:among:)`.
+public func wordScript<S: StringProtocol>(_ w: S, among: Set<Script>? = nil) -> Script? {
+    var n: [Script: Int] = [:]
+    for u in w.unicodeScalars {
+        if let s = letterScript(u), among?.contains(s) ?? true { n[s, default: 0] += 1 }
+    }
+    let other = n.filter { $0.key != .latin }
+    return other.max { $0.value != $1.value ? $0.value < $1.value : $0.key.code > $1.key.code }?.key
+        ?? (n[.latin] != nil ? .latin : nil)
+}
+
+/// Languages typed on any layout of a script even when no enabled layout has them:
+/// they gate the auto-correct decision ("еще" is Russian on a Ukrainian layout).
+public let scriptCommonLanguages: [Script: [String]] = [.cyrillic: ["ru", "uk"], .latin: ["en"]]
+
+/// Whether auto-correct can act: the enabled layouts are of at least two scripts. The
+/// spell-check override converts without a trigram model of the target.
+public func autoCorrectAvailable<L: LayoutMaps>(_ enabled: [L]) -> Bool {
+    Set(enabled.map(\.script)).count >= 2
+}

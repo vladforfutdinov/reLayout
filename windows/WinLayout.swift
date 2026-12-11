@@ -65,10 +65,9 @@ final class WinLayout: AutoLayout {
         return built
     }
 
-    /// True when layouts of both scripts are installed — auto mode needs the pair.
+    /// True when installed layouts are of two scripts or more — auto mode needs a pair.
     static func crossScriptAvailable() -> Bool {
-        let all = installedList()
-        return all.contains { $0.isCyrillic } && all.contains { !$0.isCyrillic }
+        autoCorrectAvailable(installedList())
     }
 
     /// All installed keyboard layouts, in system order.

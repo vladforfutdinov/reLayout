@@ -157,12 +157,12 @@ final class EngineTests: XCTestCase {
     }
 
     func testScriptDetection() {
-        XCTAssertTrue(isCyrLetter("п"))
-        XCTAssertFalse(isCyrLetter("g"))
-        XCTAssertTrue(hasCyr(Substring("abвc")))
-        XCTAssertFalse(hasCyr(Substring("abc")))
-        XCTAssertTrue(hasLatin(Substring("abc")))
-        XCTAssertTrue(hasLatin(Substring("über")))
+        XCTAssertEqual(letterScript("п"), .cyrillic)
+        XCTAssertEqual(letterScript("g"), .latin)
+        XCTAssertTrue(has("abвc", .cyrillic))
+        XCTAssertFalse(has("abc", .cyrillic))
+        XCTAssertTrue(has("abc", .latin))
+        XCTAssertTrue(has("über", .latin))
     }
 
     func testTokenizePreservesRuns() {
@@ -170,10 +170,10 @@ final class EngineTests: XCTestCase {
     }
 
     func testDominantScript() {
-        XCTAssertEqual(dominantScript("ghbdsn"), false)              // all Latin
-        XCTAssertEqual(dominantScript("привіт"), true)               // all Cyrillic
-        XCTAssertEqual(dominantScript("ghbdsn ghbdsn слово"), false) // Latin majority
-        XCTAssertEqual(dominantScript("привіт привіт hello"), true)  // Cyrillic majority
+        XCTAssertEqual(dominantScript("ghbdsn"), .latin)              // all Latin
+        XCTAssertEqual(dominantScript("привіт"), .cyrillic)               // all Cyrillic
+        XCTAssertEqual(dominantScript("ghbdsn ghbdsn слово"), .latin) // Latin majority
+        XCTAssertEqual(dominantScript("привіт привіт hello"), .cyrillic)  // Cyrillic majority
         XCTAssertNil(dominantScript("ghbdsn слово"))                 // 1:1 tie
         XCTAssertNil(dominantScript("123 !!!"))                      // no letters
         XCTAssertNil(dominantScript("   "))
@@ -198,11 +198,11 @@ final class EngineTests: XCTestCase {
     }
 
     func testTextHasScript() {
-        XCTAssertTrue(textHasScript("ghbdsn слово", cyrillic: true))
-        XCTAssertTrue(textHasScript("ghbdsn слово", cyrillic: false))
-        XCTAssertFalse(textHasScript("ghbdsn", cyrillic: true))      // no Cyrillic
-        XCTAssertFalse(textHasScript("привіт", cyrillic: false))     // no Latin
-        XCTAssertFalse(textHasScript("123", cyrillic: true))
+        XCTAssertTrue(textHasScript("ghbdsn слово", .cyrillic))
+        XCTAssertTrue(textHasScript("ghbdsn слово", .latin))
+        XCTAssertFalse(textHasScript("ghbdsn", .cyrillic))      // no Cyrillic
+        XCTAssertFalse(textHasScript("привіт", .latin))     // no Latin
+        XCTAssertFalse(textHasScript("123", .cyrillic))
     }
 
     func testHyphenScoredPerPart() {
@@ -250,7 +250,7 @@ final class EngineTests: XCTestCase {
         let (latin, cyr) = makeLayouts()
         let models = ["en": model(knowing: latinKnows), "uk": model(knowing: cyrKnows)]
         return decideAutoTarget(w, cur: latin, enabled: [latin, cyr], model: { models[$0] })
-            .map { (target: $0.target.isCyrillic ? "uk" : "en", out: $0.out) }
+            .map { (target: $0.target.script == .cyrillic ? "uk" : "en", out: $0.out) }
     }
 
     func testAutoDecideFiresOnWrongLayoutWord() {
@@ -368,7 +368,7 @@ final class EngineTests: XCTestCase {
         let models = ["en": model(knowing: ["hello"]), "uk": model(knowing: ["їжа"]), "ru": model(knowing: ["пбрит"])]
         let r = decideAutoTarget("g,hbn", cur: latin, enabled: [latin, uk], model: { models[$0] })
         XCTAssertEqual(r?.out, "пбрит")
-        XCTAssertTrue(r?.target.isCyrillic ?? false)
+        XCTAssertEqual(r?.target.script, .cyrillic)
         XCTAssertNil(decideAutoTarget("g,hbn", cur: latin, enabled: [latin, uk],
                                       model: { ["en": models["en"]!, "uk": models["uk"]!][$0] }))
     }
@@ -437,7 +437,7 @@ final class EngineTests: XCTestCase {
         let r = spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
                                    model: { models[$0] }, isWord: speller(["привет"]))
         XCTAssertEqual(r?.out, "привет")
-        XCTAssertTrue(r?.target.isCyrillic ?? false)
+        XCTAssertEqual(r?.target.script, .cyrillic)
         // Typed word is in a dictionary of its script, too short, or learned keep: left alone.
         XCTAssertNil(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
                                         model: { models[$0] }, isWord: speller(["привет", "ghbdtn"])))
@@ -643,7 +643,7 @@ final class EngineTests: XCTestCase {
         let (latin, cyr) = makeLayouts()
         let p = plan("ghbdtn", enabled: [latin, cyr], curIdx: 0)
         XCTAssertEqual(p?.out, "привет")
-        XCTAssertTrue(p?.dst.isCyrillic ?? false)
+        XCTAssertEqual(p?.dst.script, .cyrillic)
     }
 
     func testPlanDetectsASwitchMadeAfterTyping() {
@@ -652,8 +652,8 @@ final class EngineTests: XCTestCase {
         let (latin, cyr) = makeLayouts()
         let p = plan("ghbdtn", enabled: [latin, cyr], curIdx: 1)
         XCTAssertEqual(p?.out, "привет")
-        XCTAssertTrue(p?.dst.isCyrillic ?? false)
-        XCTAssertFalse(p?.src.isCyrillic ?? true)
+        XCTAssertEqual(p?.dst.script, .cyrillic)
+        XCTAssertEqual(p?.src.script, .latin)
     }
 
     func testPlanNeedsTwoLayouts() {
@@ -679,7 +679,7 @@ final class EngineTests: XCTestCase {
         var pl = latin; pl.languageCode = "pl"
         let p = planRetype("ghbdtn", enabled: [latin, pl, cyr], curIdx: 1, model: { _ in nil })
         XCTAssertEqual(p?.out, "привет")
-        XCTAssertTrue(p?.dst.isCyrillic ?? false)
+        XCTAssertEqual(p?.dst.script, .cyrillic)
     }
 
     func testRetypeAlternativesCycleTheOtherLayouts() {
@@ -701,8 +701,8 @@ final class EngineTests: XCTestCase {
 
     func testPickTargetWithTwoLayoutsIsTheOther() {
         let (latin, cyr) = makeLayouts()
-        XCTAssertTrue(pickTarget("x", enabled: [latin, cyr], curIdx: 0).isCyrillic)
-        XCTAssertFalse(pickTarget("x", enabled: [latin, cyr], curIdx: 1).isCyrillic)
+        XCTAssertEqual(pickTarget("x", enabled: [latin, cyr], curIdx: 0).script, .cyrillic)
+        XCTAssertEqual(pickTarget("x", enabled: [latin, cyr], curIdx: 1).script, .latin)
     }
 
     func testPickTargetWithMoreLayoutsPrefersTheFirst() {

@@ -257,11 +257,37 @@ func runPerf(_ h: Harness, _ n: Int) -> Int {
     return 0
 }
 
-/// The hotkey with ABC and Thai as the only layouts (RELAYOUT_E2E_THAI). The other
-/// enabled layouts are switched off for the pass and back on after it.
+/// The keys of one Thai layout for the Thai pass: (Latin keys, what they type there).
+struct ThaiLayout {
+    let id: String
+    let word: (String, String)        // consonant, mark, consonant
+    let endMark: (String, String)     // ends in a mark
+    let twoMarks: (String, String)    // two marks in a row at the end
+    let markGone: (String, String, String)   // keys with a Backspace after the mark, Latin left, Thai left
+    let noMark: (String, String)
+    let markFirst: (String, String)   // a Latin word whose Thai reading starts with a mark
+}
+
+let thaiLayouts = [
+    // Kedmanee: w ไ, f ด, h ้, m ท, u ี, j ่, d ก, o น, g เ, 9 ต, v อ, e ำ, l ส.
+    ThaiLayout(id: "com.apple.keylayout.Thai", word: ("9jv", "ต่อ"), endMark: ("wfh", "ได้"),
+               twoMarks: ("muj", "ที่"), markGone: ("9j\u{8}v", "9v", "ตอ"), noMark: ("dog", "กนเ"),
+               markFirst: ("hello", "\u{0E49}\u{0E33}สสน")),
+    // Pattachote: w ต, y ่, r อ, f ก, h ี, a ้, s ท, k น, i ม, t ร, e ย, l เ, o ว.
+    ThaiLayout(id: "com.apple.keylayout.Thai-PattaChote", word: ("wyr", "ต่อ"), endMark: ("fha", "กี้"),
+               twoMarks: ("shy", "ที่"), markGone: ("wy\u{8}r", "wr", "ตอ"), noMark: ("kit", "นมร"),
+               markFirst: ("hello", "\u{0E35}ยเเว")),
+    // Thai-QWERTY, its marks on Latin punctuation: t ด, ' ่, w อ, k ก, i ิ, [ ้, d ท, u ุ, o โ, g ค, e เ, m ม.
+    ThaiLayout(id: "com.apple.keylayout.Thai-QWERTY", word: ("t'w", "ด่อ"), endMark: ("ki[", "กิ้"),
+               twoMarks: ("du'", "ทุ่"), markGone: ("t'\u{8}w", "tw", "ดอ"), noMark: ("dog", "ทโค"),
+               markFirst: ("item", "\u{0E34}ดเม")),
+]
+
+/// The hotkey with ABC and one Thai layout as the only layouts (RELAYOUT_E2E_THAI),
+/// for each layout in `thaiLayouts`. The other enabled layouts are switched off for
+/// the pass and back on after it.
 func runThai(_ h: Harness, _ ids: [String]) -> Int {
-    let thai = "com.apple.keylayout.Thai"
-    let others = ids.filter { $0 != latin && $0 != thai }
+    let others = ids.filter { $0 != latin && !thaiLayouts.map(\.id).contains($0) }
     func enable(_ id: String, _ on: Bool) {
         onMain {
             _ = enabledLayouts(installed: true).first { $0.id == id }
@@ -269,75 +295,83 @@ func runThai(_ h: Harness, _ ids: [String]) -> Int {
         }
     }
     select(latin)
-    enable(thai, true); others.forEach { enable($0, false) }
-    cleanup = { others.forEach { enable($0, true) }; enable(thai, false); select(latin) }
+    others.forEach { enable($0, false) }
+    cleanup = { others.forEach { enable($0, true) }; thaiLayouts.forEach { enable($0.id, false) }; select(latin) }
     defer { cleanup() }
-    pause(800)   // the app re-reads its layouts on the system's notification
-    let now = onMain { enabledLayouts().map(\.id) }
-    guard Set(now) == [latin, thai] else { print("SKIP  could not get \(latin) + Thai alone; have \(now)"); return 1 }
-    print("using \(latin) + \(thai)")
-
-    reset(h); type("9jv"); hotkey()
-    expect(h, "thai: typed 9jv becomes its Thai word", "ต่อ", layout: thai)
-    hotkey()
-    expect(h, "thai: undo erases the mark as its own key", "9jv", layout: latin)
-
-    reset(h); select(thai); type("hello"); hotkey()
-    expect(h, "thai: mark-first word typed on Thai becomes hello", "hello", layout: latin)
-    hotkey()
-    expect(h, "thai: undo puts the Thai keys back", "้ำสสน", layout: thai)
-
-    reset(h); select(thai); type("9j"); key(kDelete); type("v"); hotkey()
-    expect(h, "thai: Backspace takes the mark alone", "9v", layout: latin)
-
-    reset(h); select(thai); type("1"); key(kEquals, flags: .maskShift); type("2"); hotkey()
-    expect(h, "thai: a Thai digit stays in the word", "1+2", layout: latin)
-
-    reset(h, "ต่อ", selectAll: true); select(thai); hotkey()
-    expect(h, "thai: selection converts", "9jv", layout: latin)
-    hotkey()
-    expect(h, "thai: selection pressed again goes back", "ต่อ", layout: thai)
-
-    // Thai keys (Kedmanee): w ไ, f ด, h ้, m ท, u ี, j ่, d ก, o น, g เ, 9 ต, v อ.
-    // Text before the word shows a Backspace too many; a mark left behind, one too few.
-    reset(h, "ab "); type("wfh"); hotkey()
-    expect(h, "thai: word ending in a mark, text before it kept", "ab ได้", layout: thai)
-    hotkey()
-    expect(h, "thai: its undo erases the end mark alone", "ab wfh", layout: latin)
-
-    reset(h, "ab "); type("muj"); hotkey()
-    expect(h, "thai: two marks in a row", "ab ที่", layout: thai)
-    hotkey()
-    expect(h, "thai: their undo erases each mark", "ab muj", layout: latin)
-
-    reset(h, "ab "); select(thai); type("9j\u{8}v"); hotkey()
-    expect(h, "thai: Backspace on a mark, then the hotkey", "ab 9v", layout: latin)
-    hotkey()
-    expect(h, "thai: and its undo", "ab ตอ", layout: thai)
-
-    reset(h, "ab "); select(thai); type("dog"); hotkey()
-    expect(h, "thai: a word with no mark typed on Thai", "ab dog", layout: latin)
-    hotkey()
-    expect(h, "thai: its undo", "ab กนเ", layout: thai)
-
-    reset(h, "ab "); type("9jv "); hotkey()
-    expect(h, "thai: word and space after it", "ab ต่อ ", layout: thai)
-    hotkey()
-    expect(h, "thai: undo keeps the space", "ab 9jv ", layout: latin)
-
-    reset(h, "9jv", selectAll: true); hotkey()
-    expect(h, "thai: Latin selection converts", "ต่อ", layout: thai)
-    hotkey()
-    expect(h, "thai: Latin selection pressed again goes back", "9jv", layout: latin)
-
-    reset(h, "\u{0E49}\u{0E33}สสน", selectAll: true); select(thai); hotkey()
-    expect(h, "thai: a mark-first selection converts", "hello", layout: latin)
-
-    reset(h); type("hello ")
-    expect(h, "thai: no auto-fix without a Thai model", "hello ", layout: latin, settle: 700)
-
+    for t in thaiLayouts {
+        thaiLayouts.filter { $0.id != t.id }.forEach { enable($0.id, false) }
+        enable(t.id, true)
+        pause(800)   // the app re-reads its layouts on the system's notification
+        let now = onMain { enabledLayouts().map(\.id) }
+        guard Set(now) == [latin, t.id] else { print("SKIP  could not get \(latin) + \(t.id) alone; have \(now)"); return 1 }
+        print("using \(latin) + \(t.id)")
+        thaiCases(h, t)
+    }
     print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
     return failures
+}
+
+func thaiCases(_ h: Harness, _ t: ThaiLayout) {
+    let thai = t.id, n = "thai/" + (thai.split(separator: ".").last ?? "") + ": "
+    reset(h); type(t.word.0); hotkey()
+    expect(h, n + "typed word becomes its Thai word", t.word.1, layout: thai)
+    hotkey()
+    expect(h, n + "undo erases the mark as its own key", t.word.0, layout: latin)
+
+    reset(h); select(thai); type(t.markFirst.0); hotkey()
+    expect(h, n + "mark-first word typed on Thai becomes Latin", t.markFirst.0, layout: latin)
+    hotkey()
+    expect(h, n + "undo puts the Thai keys back", t.markFirst.1, layout: thai)
+
+    reset(h); select(thai); type(t.markGone.0); hotkey()
+    expect(h, n + "Backspace takes the mark alone", t.markGone.1, layout: latin)
+
+    if thai == "com.apple.keylayout.Thai" {
+        reset(h); select(thai); type("1"); key(kEquals, flags: .maskShift); type("2"); hotkey()
+        expect(h, n + "a Thai digit stays in the word", "1+2", layout: latin)
+    }
+
+    reset(h, t.word.1, selectAll: true); select(thai); hotkey()
+    expect(h, n + "selection converts", t.word.0, layout: latin)
+    hotkey()
+    expect(h, n + "selection pressed again goes back", t.word.1, layout: thai)
+
+    // Text before the word shows a Backspace too many; a mark left behind, one too few.
+    reset(h, "ab "); type(t.endMark.0); hotkey()
+    expect(h, n + "word ending in a mark, text before it kept", "ab " + t.endMark.1, layout: thai)
+    hotkey()
+    expect(h, n + "its undo erases the end mark alone", "ab " + t.endMark.0, layout: latin)
+
+    reset(h, "ab "); type(t.twoMarks.0); hotkey()
+    expect(h, n + "two marks in a row", "ab " + t.twoMarks.1, layout: thai)
+    hotkey()
+    expect(h, n + "their undo erases each mark", "ab " + t.twoMarks.0, layout: latin)
+
+    reset(h, "ab "); select(thai); type(t.markGone.0); hotkey()
+    expect(h, n + "Backspace on a mark, then the hotkey", "ab " + t.markGone.1, layout: latin)
+    hotkey()
+    expect(h, n + "and its undo", "ab " + t.markGone.2, layout: thai)
+
+    reset(h, "ab "); select(thai); type(t.noMark.0); hotkey()
+    expect(h, n + "a word with no mark typed on Thai", "ab " + t.noMark.0, layout: latin)
+    hotkey()
+    expect(h, n + "its undo", "ab " + t.noMark.1, layout: thai)
+
+    reset(h, "ab "); type(t.word.0 + " "); hotkey()
+    expect(h, n + "word and space after it", "ab " + t.word.1 + " ", layout: thai)
+    hotkey()
+    expect(h, n + "undo keeps the space", "ab " + t.word.0 + " ", layout: latin)
+
+    reset(h, t.word.0, selectAll: true); hotkey()
+    expect(h, n + "Latin selection converts", t.word.1, layout: thai)
+    hotkey()
+    expect(h, n + "Latin selection pressed again goes back", t.word.0, layout: latin)
+
+    reset(h, t.markFirst.1, selectAll: true); select(thai); hotkey()
+    expect(h, n + "a mark-first selection converts", t.markFirst.0, layout: latin)
+
+    reset(h); type("hello ")
+    expect(h, n + "no auto-fix without a Thai model", "hello ", layout: latin, settle: 700)
 }
 
 func runScenarios(_ h: Harness) -> Int {

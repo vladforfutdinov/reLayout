@@ -9,15 +9,26 @@ let keyCodes: [Character: CGKeyCode] = [
     "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11,
     "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "[": 33, "i": 34,
     "p": 35, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, ",": 43, "n": 45, "m": 46, ".": 47,
-    " ": 49, "\r": 36, "\t": 48, "1": 18, "2": 19, "9": 25,
+    " ": 49, "\r": 36, "\t": 48, "1": 18, "2": 19, "9": 25, "\u{8}": 51,
 ]
+/// Typed with Shift: the key it is on.
+let shifted: [Character: Character] = ["!": "1"]
 let kDelete: CGKeyCode = 51, kEquals: CGKeyCode = 24
-let kShift: CGKeyCode = 56
+let kShift: CGKeyCode = 56, kRightControl: CGKeyCode = 62
 let leftShiftDeviceBit = CGEventFlags(rawValue: 0x02)   // NX_DEVICELSHIFTKEYMASK
+let rightControlDeviceBit = CGEventFlags(rawValue: 0x2000)   // NX_DEVICERCTLKEYMASK
+
+/// Reports the secure-field subrole without turning on the system's secure input:
+/// the keys still reach the app, so only its own field check keeps the word.
+final class MarkedSecureView: NSTextView {
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? { .secureTextField }
+}
 
 final class Harness: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     var text: NSTextView!
+    var secure: NSSecureTextField!
+    var marked: MarkedSecureView!
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let scroll = NSTextView.scrollableTextView()
@@ -29,10 +40,20 @@ final class Harness: NSObject, NSApplicationDelegate {
         text.isAutomaticSpellingCorrectionEnabled = false
         text.isContinuousSpellCheckingEnabled = false
         text.font = .systemFont(ofSize: 18)
-        window = NSWindow(contentRect: NSRect(x: 300, y: 300, width: 520, height: 160),
+        window = NSWindow(contentRect: NSRect(x: 300, y: 300, width: 520, height: 236),
                           styleMask: [.titled], backing: .buffered, defer: false)
         window.title = "reLayout e2e — hands off the keyboard"
-        window.contentView = scroll
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 236))
+        scroll.frame = NSRect(x: 0, y: 76, width: 520, height: 160)
+        secure = NSSecureTextField(frame: NSRect(x: 4, y: 42, width: 512, height: 28))
+        marked = MarkedSecureView(frame: NSRect(x: 4, y: 6, width: 512, height: 28))
+        marked.enabledTextCheckingTypes = 0
+        marked.isAutomaticQuoteSubstitutionEnabled = false
+        marked.isAutomaticTextReplacementEnabled = false
+        marked.isAutomaticSpellingCorrectionEnabled = false
+        marked.isContinuousSpellCheckingEnabled = false
+        content.addSubview(scroll); content.addSubview(secure); content.addSubview(marked)
+        window.contentView = content
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(text)
         NSApp.activate(ignoringOtherApps: true)
@@ -44,8 +65,20 @@ final class Harness: NSObject, NSApplicationDelegate {
 
 let source = CGEventSource(stateID: .hidSystemState)
 
-func onMain<T>(_ body: () -> T) -> T { DispatchQueue.main.sync(execute: body) }
+func onMain<T>(_ body: () -> T, line: Int = #line) -> T {
+    let t0 = DispatchTime.now().uptimeNanoseconds
+    var t1 = t0
+    let r = DispatchQueue.main.sync { () -> T in t1 = DispatchTime.now().uptimeNanoseconds; return body() }
+    let t2 = DispatchTime.now().uptimeNanoseconds
+    if t2 - t0 > 300_000_000 { print("SLOW  main thread, line \(line): wait \((t1 - t0) / 1_000_000) ms, run \((t2 - t1) / 1_000_000) ms") }
+    return r
+}
 func pause(_ ms: Int) { usleep(useconds_t(ms * 1000)) }
+func fieldText(_ v: NSView) -> String {
+    if let t = v as? NSTextView { return t.string }
+    let f = v as! NSTextField
+    return f.currentEditor()?.string ?? f.stringValue
+}
 
 func key(_ code: CGKeyCode, flags: CGEventFlags = []) {
     for down in [true, false] {
@@ -58,8 +91,9 @@ func key(_ code: CGKeyCode, flags: CGEventFlags = []) {
 
 func type(_ s: String) {
     for c in s {
-        guard let code = keyCodes[Character(c.lowercased())] else { fatalError("no key code for \(c)") }
-        key(code, flags: c.isUppercase ? .maskShift : [])
+        let base = shifted[c] ?? Character(c.lowercased())
+        guard let code = keyCodes[base] else { fatalError("no key code for \(c)") }
+        key(code, flags: c.isUppercase || shifted[c] != nil ? .maskShift : [])
     }
 }
 
@@ -76,15 +110,18 @@ func hotkey() {
     }
 }
 
-func click(_ h: Harness) {
+/// - Parameter field: nil for the main text view.
+func click(_ h: Harness, _ field: NSView? = nil) {
     let p: CGPoint = onMain {
-        let r = h.window.convertToScreen(h.text.convert(h.text.bounds, to: nil))
+        let v: NSView = field ?? h.text
+        let r = h.window.convertToScreen(v.convert(v.bounds, to: nil))
         let top = NSScreen.screens[0].frame.maxY   // CG coordinates run top-down from the primary screen
-        return CGPoint(x: r.midX, y: top - r.maxY + 20)
+        return CGPoint(x: r.midX, y: top - r.maxY + min(20, r.height / 2))
     }
     for t in [CGEventType.leftMouseDown, .leftMouseUp] {
-        CGEvent(mouseEventSource: source, mouseType: t, mouseCursorPosition: p, mouseButton: .left)!
-            .post(tap: .cghidEventTap)
+        let e = CGEvent(mouseEventSource: source, mouseType: t, mouseCursorPosition: p, mouseButton: .left)!
+        e.flags = []   // a click while Control is held would open the context menu
+        e.post(tap: .cghidEventTap)
         pause(40)
     }
 }
@@ -111,6 +148,8 @@ func currentLayoutID() -> String {
 
 var latin = "", cyrillic = ""
 var failures = 0
+/// Run before an abort exits: `exit` skips `defer`.
+var cleanup: () -> Void = {}
 
 func select(_ id: String) {
     onMain { _ = enabledLayouts().first { $0.id == id }.map { TISSelectInputSource($0.source) } }
@@ -125,6 +164,7 @@ func requireFocus(_ h: Harness) {
         pause(50)
     }
     print("ABORT the test window lost focus; nothing more is typed")
+    cleanup()
     exit(3)
 }
 
@@ -144,21 +184,22 @@ func reset(_ h: Harness, _ s: String = "", selectAll: Bool = false) {
 /// Waits until the field reads `want` (up to `timeout`), or for `settle` ms when
 /// the point is that nothing changes.
 func expect(_ h: Harness, _ name: String, _ want: String, layout: String? = nil,
-            timeout: Int = 2500, settle: Int = 0) {
+            offLatin: Bool = false, timeout: Int = 2500, settle: Int = 0,
+            in field: NSView? = nil) {
     if settle > 0 { pause(settle) }
     var got = ""
     for _ in 0..<(timeout / 50) {
-        got = onMain { h.text.string }
+        got = onMain { fieldText(field ?? h.text) }
         if got == want { break }
         pause(50)
     }
     pause(150)   // let the layout switch land
     let lay = currentLayoutID()
-    if got == want, layout.map({ $0 == lay }) ?? true {
+    if got == want, layout.map({ $0 == lay }) ?? true, !offLatin || lay != latin {
         print("PASS  \(name)")
     } else {
         failures += 1
-        print("FAIL  \(name)\n      want \(want.debugDescription)\(layout.map { " on \($0)" } ?? "")"
+        print("FAIL  \(name)\n      want \(want.debugDescription)\(layout.map { " on \($0)" } ?? "")\(offLatin ? " off \(latin)" : "")"
               + "\n      got  \(got.debugDescription) on \(lay)")
     }
 }
@@ -229,7 +270,8 @@ func runThai(_ h: Harness, _ ids: [String]) -> Int {
     }
     select(latin)
     enable(thai, true); others.forEach { enable($0, false) }
-    defer { others.forEach { enable($0, true) }; enable(thai, false); select(latin) }
+    cleanup = { others.forEach { enable($0, true) }; enable(thai, false); select(latin) }
+    defer { cleanup() }
     pause(800)   // the app re-reads its layouts on the system's notification
     let now = onMain { enabledLayouts().map(\.id) }
     guard Set(now) == [latin, thai] else { print("SKIP  could not get \(latin) + Thai alone; have \(now)"); return 1 }
@@ -253,6 +295,43 @@ func runThai(_ h: Harness, _ ids: [String]) -> Int {
 
     reset(h, "ต่อ", selectAll: true); select(thai); hotkey()
     expect(h, "thai: selection converts", "9jv", layout: latin)
+    hotkey()
+    expect(h, "thai: selection pressed again goes back", "ต่อ", layout: thai)
+
+    // Thai keys (Kedmanee): w ไ, f ด, h ้, m ท, u ี, j ่, d ก, o น, g เ, 9 ต, v อ.
+    // Text before the word shows a Backspace too many; a mark left behind, one too few.
+    reset(h, "ab "); type("wfh"); hotkey()
+    expect(h, "thai: word ending in a mark, text before it kept", "ab ได้", layout: thai)
+    hotkey()
+    expect(h, "thai: its undo erases the end mark alone", "ab wfh", layout: latin)
+
+    reset(h, "ab "); type("muj"); hotkey()
+    expect(h, "thai: two marks in a row", "ab ที่", layout: thai)
+    hotkey()
+    expect(h, "thai: their undo erases each mark", "ab muj", layout: latin)
+
+    reset(h, "ab "); select(thai); type("9j\u{8}v"); hotkey()
+    expect(h, "thai: Backspace on a mark, then the hotkey", "ab 9v", layout: latin)
+    hotkey()
+    expect(h, "thai: and its undo", "ab ตอ", layout: thai)
+
+    reset(h, "ab "); select(thai); type("dog"); hotkey()
+    expect(h, "thai: a word with no mark typed on Thai", "ab dog", layout: latin)
+    hotkey()
+    expect(h, "thai: its undo", "ab กนเ", layout: thai)
+
+    reset(h, "ab "); type("9jv "); hotkey()
+    expect(h, "thai: word and space after it", "ab ต่อ ", layout: thai)
+    hotkey()
+    expect(h, "thai: undo keeps the space", "ab 9jv ", layout: latin)
+
+    reset(h, "9jv", selectAll: true); hotkey()
+    expect(h, "thai: Latin selection converts", "ต่อ", layout: thai)
+    hotkey()
+    expect(h, "thai: Latin selection pressed again goes back", "9jv", layout: latin)
+
+    reset(h, "\u{0E49}\u{0E33}สสน", selectAll: true); select(thai); hotkey()
+    expect(h, "thai: a mark-first selection converts", "hello", layout: latin)
 
     reset(h); type("hello ")
     expect(h, "thai: no auto-fix without a Thai model", "hello ", layout: latin, settle: 700)
@@ -335,6 +414,93 @@ func runScenarios(_ h: Harness) -> Int {
         reset(h); type("ghj"); select(cyrillic); type("cnj ")
         expect(h, "auto: mixed word fixed through the keys pressed", "просто ", layout: cyrillic)
     }
+
+    if cyrillic.contains("Russian"), let uk = ids.first(where: { $0.contains("Ukrainian") }) {
+        let ru = cyrillic
+        // Three layouts: each press takes the next reading, and the press after the last undoes.
+        reset(h, "ghbdsn", selectAll: true); hotkey()
+        expect(h, "hotkey: best reading first", "привіт", layout: uk)
+        hotkey()
+        expect(h, "hotkey again: next reading", "привыт", layout: ru)
+        hotkey()
+        expect(h, "hotkey third time: conversion is undone", "ghbdsn", layout: latin)
+    }
+
+    // From here every wrong-layout word is new: none follows its own fix (learning by revert).
+    reset(h); type("ljhjuff\u{8} ")
+    expect(h, "auto: Backspace inside the word before the fix", "дорога ", offLatin: true)
+
+    reset(h); type("ujhjll\u{8}"); hotkey()
+    expect(h, "hotkey: Backspace inside the typed word", "город", offLatin: true)
+
+    reset(h); type("Vfibyf ")
+    expect(h, "auto: capitalised word is fixed", "Машина ", offLatin: true)
+
+    reset(h); type("UJHJL ")
+    expect(h, "auto: word in capitals stays", "UJHJL ", layout: latin, settle: 700)
+
+    reset(h); type("hf,jnf ")   // "," is б on the Cyrillic layout: word material
+    expect(h, "auto: punctuation key inside the word", "работа ", offLatin: true)
+
+    reset(h); type("ltkfq! ")   // "!" is not a letter there: it trails the word
+    expect(h, "auto: punctuation after the word", "делай! ", offLatin: true)
+
+    reset(h); type("d ljhjut ")
+    expect(h, "auto: short word rides with the next one", "в дороге ", offLatin: true)
+
+    reset(h); type("pbvf b ktnj ")
+    expect(h, "auto: phrase", "зима и лето ", offLatin: true)
+
+    // Text before the typed word shows a Backspace too many.
+    reset(h, "abc def "); type("vjht"); hotkey()
+    expect(h, "hotkey on a word after text: the text stays", "abc def море", offLatin: true)
+    hotkey()
+    expect(h, "hotkey again: undo, the text stays", "abc def vjht", layout: latin)
+
+    reset(h); type("cjkywt"); hotkey()
+    expect(h, "hotkey: typed word converts", "солнце", offLatin: true)
+    click(h); hotkey()
+    expect(h, "hotkey after a click: no undo", "солнце", settle: 700)
+
+    // Learning by revert: a fix erased and its word retyped on Latin is kept, then and after.
+    reset(h); type("cnjk ")
+    expect(h, "auto: fix before the revert", "стол ", offLatin: true)
+    for _ in 0..<5 { key(kDelete) }
+    select(latin); type("cnjk ")
+    expect(h, "learning: the word retyped after the fix is kept", "cnjk ", layout: latin, settle: 700)
+    reset(h); type("cnjk ")
+    expect(h, "learning: and stays kept", "cnjk ", layout: latin, settle: 700)
+
+    // A password field: secure input hides the keys from the app; nothing is fixed.
+    reset(h); click(h, h.secure); onMain { h.secure.stringValue = "" }; select(latin)
+    type(hello.0 + " "); pause(400); type(hello.0 + " ")
+    expect(h, "auto: nothing in a password field", hello.0 + " " + hello.0 + " ", settle: 800, in: h.secure)
+
+    reset(h); click(h, h.marked); onMain { h.marked.string = "" }; select(latin)
+    type(hello.0 + " "); pause(400); type(hello.0 + " ")
+    expect(h, "auto: nothing in a field that says it is secure", hello.0 + " " + hello.0 + " ",
+           settle: 800, in: h.marked)
+
+    // The auto-correct on/off hotkey is a tap of Right Control (set by e2e.sh): a tap
+    // turns auto-correct off; a tap with a click in the middle is no tap.
+    func tapRightControl(clickInside: Bool = false) {
+        for flags in [CGEventFlags.maskControl.union(rightControlDeviceBit), []] {
+            let e = CGEvent(keyboardEventSource: source, virtualKey: kRightControl, keyDown: !flags.isEmpty)!
+            e.type = .flagsChanged
+            e.flags = flags
+            e.post(tap: .cghidEventTap)
+            pause(60)
+            if clickInside, !flags.isEmpty { click(h) }
+        }
+        pause(300)
+    }
+    let milk = ("vjkjrj", "молоко")
+    reset(h); tapRightControl(clickInside: true); type(world.0 + " ")
+    expect(h, "modifier tap: a click inside it is no tap", world.1 + " ", offLatin: true)
+    reset(h); tapRightControl(); type(milk.0 + " ")
+    expect(h, "modifier tap: Right Control turns auto-correct off", milk.0 + " ", settle: 800)
+    reset(h); tapRightControl(); type(milk.0 + " ")
+    expect(h, "modifier tap: and on again", milk.1 + " ", offLatin: true)
 
     print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
     return failures

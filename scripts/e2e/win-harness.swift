@@ -15,8 +15,10 @@ let scans: [Character: WORD] = [
     "p": 0x19, "[": 0x1A, "a": 0x1E, "s": 0x1F, "d": 0x20, "f": 0x21, "g": 0x22, "h": 0x23, "j": 0x24,
     "k": 0x25, "l": 0x26, ";": 0x27, "'": 0x28, "z": 0x2C, "x": 0x2D, "c": 0x2E, "v": 0x2F, "b": 0x30,
     "n": 0x31, "m": 0x32, ",": 0x33, ".": 0x34, " ": 0x39, "\t": 0x0F, "\r": 0x1C,
-    "1": 0x02, "2": 0x03, "9": 0x0A,
+    "1": 0x02, "2": 0x03, "9": 0x0A, "\u{8}": 0x0E,
 ]
+/// Typed with Shift: the key it is on.
+let shifted: [Character: Character] = ["!": "1"]
 let scanCtrl: WORD = 0x1D, scanAlt: WORD = 0x38, scanLShift: WORD = 0x2A
 let scanRShift: WORD = 0x36, scanEquals: WORD = 0x0D, scanBackspace: WORD = 0x0E
 
@@ -42,8 +44,13 @@ func key(_ scan: WORD, down: Bool, extra: ULONG_PTR = marker, extended: Bool = f
 
 func type(_ s: String) {
     for c in s {
-        guard let sc = scans[c] else { fatalError("no scan code for \(c.debugDescription)") }
+        let base = shifted[c] ?? Character(c.lowercased())
+        guard let sc = scans[base] else { fatalError("no scan code for \(c.debugDescription)") }
+        // Right Shift: a Left Shift tap is half the hotkey.
+        let shift = c.isUppercase || shifted[c] != nil
+        if shift { key(scanRShift, down: true) }
         key(sc, down: true); key(sc, down: false)
+        if shift { key(scanRShift, down: false) }
     }
 }
 
@@ -197,6 +204,47 @@ func runThai() -> Int32 {
 
     reset("ต่อ", selectAll: true); select(thai); hotkey()
     expect("thai: selection converts", "9jv", cyrillic: false)
+    hotkey()
+    expect("thai: selection pressed again goes back", "ต่อ", language: th)
+
+    // Thai keys (Kedmanee): w ไ, f ด, h ้, m ท, u ี, j ่, d ก, o น, g เ, 9 ต, v อ.
+    // Text before the word shows a Backspace too many; a mark left behind, one too few.
+    reset("ab "); type("wfh"); hotkey()
+    expect("thai: word ending in a mark, text before it kept", "ab ได้", language: th)
+    hotkey()
+    expect("thai: its undo erases the end mark alone", "ab wfh", cyrillic: false)
+
+    reset("ab "); type("muj"); hotkey()
+    expect("thai: two marks in a row", "ab ที่", language: th)
+    hotkey()
+    expect("thai: their undo erases each mark", "ab muj", cyrillic: false)
+
+    reset("ab "); select(thai); type("9j\u{8}v"); hotkey()
+    expect("thai: Backspace on a mark, then the hotkey", "ab 9v", cyrillic: false)
+    hotkey()
+    expect("thai: and its undo", "ab ตอ", language: th)
+
+    reset("ab "); select(thai); type("dog"); hotkey()
+    expect("thai: a word with no mark typed on Thai", "ab dog", cyrillic: false)
+    hotkey()
+    expect("thai: its undo", "ab กนเ", language: th)
+
+    reset("ab "); type("9jv "); hotkey()
+    expect("thai: word and space after it", "ab ต่อ ", language: th)
+    hotkey()
+    expect("thai: undo keeps the space", "ab 9jv ", cyrillic: false)
+
+    reset("9jv", selectAll: true); hotkey()
+    expect("thai: Latin selection converts", "ต่อ", language: th)
+    hotkey()
+    expect("thai: Latin selection pressed again goes back", "9jv", cyrillic: false)
+
+    // The typed word the hotkey refuses (a mark the field may have dropped) still
+    // converts as a selection: there the field's own text is read.
+    reset(); select(thai); type("hello"); hotkey()
+    expect("thai: typed mark-first word left alone", "สสน", settle: 1200)
+    _ = SendMessageW(edit, UINT(EM_SETSEL), 0, -1); hotkey()
+    expect("thai: the same word converts as a selection", "llo", cyrillic: false)
 
     reset(); type("hello ")
     expect("thai: no auto-fix without a Thai model", "hello ", cyrillic: false, settle: 800)
@@ -268,6 +316,51 @@ func runScenarios() -> Int32 {
 
     reset(); type("d\t" + book.0 + " ")   // a Tab may move focus: no fix reaches back across it
     expect("auto: short word before a Tab is left alone", "d\t" + book.1 + " ")
+
+    // From here every wrong-layout word is new: none follows its own fix (learning by revert).
+    reset(); type("ljhjuff\u{8} ")
+    expect("auto: Backspace inside the word before the fix", "дорога ", cyrillic: true)
+
+    reset(); type("ujhjll\u{8}"); hotkey()
+    expect("hotkey: Backspace inside the typed word", "город", cyrillic: true)
+
+    reset(); type("Vfibyf ")
+    expect("auto: capitalised word is fixed", "Машина ", cyrillic: true)
+
+    reset(); type("UJHJL ")
+    expect("auto: word in capitals stays", "UJHJL ", cyrillic: false, settle: 800)
+
+    reset(); type("hf,jnf ")   // "," is б on the Cyrillic layout: word material
+    expect("auto: punctuation key inside the word", "работа ", cyrillic: true)
+
+    reset(); type("ltkfq! ")   // "!" is not a letter there: it trails the word
+    expect("auto: punctuation after the word", "делай! ", cyrillic: true)
+
+    reset(); type("d ljhjut ")
+    expect("auto: short word rides with the next one", "в дороге ", cyrillic: true)
+
+    reset(); type("pbvf b ktnj ")
+    expect("auto: phrase", "зима и лето ", cyrillic: true)
+
+    // Text before the typed word shows a Backspace too many.
+    reset("abc def "); type("vjht"); hotkey()
+    expect("hotkey on a word after text: the text stays", "abc def море", cyrillic: true)
+    hotkey()
+    expect("hotkey again: undo, the text stays", "abc def vjht", cyrillic: false)
+
+    reset(); type("cjkywt"); hotkey()
+    expect("hotkey: typed word converts", "солнце", cyrillic: true)
+    click(); hotkey()
+    expect("hotkey after a click: no undo", "солнце", settle: 800)
+
+    // Learning by revert: a fix erased and its word retyped on Latin is kept, then and after.
+    reset(); type("cnjk ")
+    expect("auto: fix before the revert", "стол ", cyrillic: true)
+    type(String(repeating: "\u{8}", count: 5))
+    select(latin); type("cnjk ")
+    expect("learning: the word retyped after the fix is kept", "cnjk ", cyrillic: false, settle: 800)
+    reset(); type("cnjk ")
+    expect("learning: and stays kept", "cnjk ", cyrillic: false, settle: 800)
 
     // A password field: the app asks UI Automation off its hook thread and keeps the
     // word out of auto-correct while the answer is on its way and after.

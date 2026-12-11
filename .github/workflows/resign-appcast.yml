@@ -17,14 +17,16 @@ on:
         type: choice
         options: [current, next]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   resign:
     runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # pushes appcast.xml to gh-pages
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           sparse-checkout: scripts/sparkle.env
           sparse-checkout-cone-mode: false

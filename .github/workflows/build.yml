@@ -15,8 +15,13 @@ on:
         options: [all, macos, windows]
         default: all
 
-permissions:
-  contents: write   # needed to create a Release on tags
+permissions: {}
+
+# A release is never cancelled halfway; a second run for the same tag waits.
+# Artifact-only runs get a group of their own, so they never queue or cancel.
+concurrency:
+  group: ${{ github.workflow }}-${{ (startsWith(github.ref, 'refs/tags/v') || inputs.release != '') && (inputs.release || github.ref_name) || github.run_id }}
+  cancel-in-progress: false
 
 # Release builds (tag push) are signed with Developer ID + Hardened Runtime and
 # notarized. Required repository secrets:
@@ -48,8 +53,11 @@ jobs:
   build:
     if: github.event_name == 'push' || inputs.platforms != 'windows'
     runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write   # creates the Release, pushes the appcast to gh-pages
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ inputs.release || github.ref }}
           fetch-depth: 0          # build number = commit count
@@ -72,6 +80,7 @@ jobs:
           security unlock-keychain -p "$KP" "$KEYCHAIN"
           printf '%s' "$CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
           security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          # shellcheck disable=SC2046 # one keychain path per word, split on purpose
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" "$KEYCHAIN" >/dev/null
           HASH="$(security find-identity -v -p codesigning "$KEYCHAIN" | grep 'Developer ID Application' | head -1 | awk '{print $2}')"
@@ -138,7 +147,7 @@ jobs:
         # run it on Node 24 so it keeps working past the cutoff.
         env:
           FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: relayout-dist
           path: |
@@ -187,7 +196,7 @@ jobs:
           if [ -z "${SPARKLE_ED_PRIVATE_KEY:-}" ]; then
             echo "::error::SPARKLE_ED_PRIVATE_KEY unset — a release without its appcast entry never reaches installed copies"; exit 1
           fi
-          GEN="$(ls .sparkle/*/bin/generate_appcast | head -1)"
+          GENS=(.sparkle/*/bin/generate_appcast); GEN="${GENS[0]}"
           printf '%s' "$SPARKLE_ED_PRIVATE_KEY" > "$RUNNER_TEMP/ed_priv"
           SRC="$RUNNER_TEMP/appcast-src"; mkdir -p "$SRC"; cp dist/reLayout.zip "$SRC/"
           # release notes for the Sparkle update window: generate_appcast embeds a
@@ -228,8 +237,8 @@ jobs:
           # Cloudflare Pages deploys gh-pages on its own: wait until the feed lists this version.
           VERSION="${TAG#v}"
           for i in $(seq 1 40); do
-            if curl -fsS --max-time 20 "${FEED_URL}?ci=${GITHUB_RUN_ID}-${i}" \
-                | grep -q "<sparkle:shortVersionString>${VERSION}</sparkle:shortVersionString>"; then
+            if grep -q "<sparkle:shortVersionString>${VERSION}</sparkle:shortVersionString>" \
+                <<<"$(curl -fsS --max-time 20 "${FEED_URL}?ci=${GITHUB_RUN_ID}-${i}" || true)"; then
               echo "feed serves ${VERSION}"; exit 0
             fi
             sleep 15
@@ -260,7 +269,7 @@ jobs:
     # and the portable exe are attached to the Release the macOS job creates.
     # The macOS job may be skipped (platforms: windows): run after it unless it failed or was cancelled.
     if: ${{ !cancelled() && needs.build.result != 'failure' && inputs.platforms != 'macos' }}
-    needs: build            # macOS job creates the GitHub Release on tag; wait so release-upload below finds it
+    needs: build            # macOS job creates the GitHub Release on tag; attach-windows, after this job, uploads into it
     strategy:
       fail-fast: false      # don't kill arm64 if x64 fails, and vice-versa
       matrix:
@@ -272,14 +281,17 @@ jobs:
           - { arch: x64,   runner: windows-latest,  build_arch: amd64, swift_version: swift-6.1-release,   swift_build: 6.1-RELEASE,   iss_arch: x64compatible }
           - { arch: arm64, runner: windows-11-arm,   build_arch: arm64, swift_version: swift-6.3.2-release, swift_build: 6.3.2-RELEASE, iss_arch: arm64 }
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read    # choco packages and a third-party action run here; attach-windows holds the write token
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ inputs.release || github.ref }}
-          persist-credentials: false   # third-party installers run in this job
+          persist-credentials: false
 
       - name: Install Swift toolchain
-        uses: compnerd/gha-setup-swift@397094e75494a93fa8d81db0268dbc8f5d6cf7c6 # main, pinned: the job holds a write token
+        uses: compnerd/gha-setup-swift@397094e75494a93fa8d81db0268dbc8f5d6cf7c6 # main
         with:
           swift-version: ${{ matrix.swift_version }}
           swift-build: ${{ matrix.swift_build }}
@@ -449,7 +461,7 @@ jobs:
       - name: Upload distributable artifacts
         env:
           FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: relayout-windows-${{ matrix.arch }}
           path: |
@@ -457,12 +469,28 @@ jobs:
             dist/reLayout-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
 
-      - name: Attach to Release (on tag)
-        if: env.RELEASE == 'true'
-        shell: bash
+  # Attaches whatever Windows arch built: one failed arch does not hold back the other.
+  attach-windows:
+    if: ${{ !cancelled() && needs.build-windows.result != 'skipped' && (startsWith(github.ref, 'refs/tags/v') || inputs.release != '') }}
+    needs: build-windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # gh release upload
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        env:
+          FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+        with:
+          pattern: relayout-windows-*
+          path: dist
+          merge-multiple: true
+      - name: Attach to Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "$TAG" \
-            "dist/reLayout-windows-${{ matrix.arch }}.exe" \
-            "dist/reLayout-windows-${{ matrix.arch }}-setup.exe" --clobber
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/reLayout-windows-*.exe)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::no Windows distributables to attach"; exit 1; }
+          gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber

@@ -10,7 +10,7 @@ reLayout is a tiny menu-bar macOS app (with a Windows port) that retypes selecte
 
 Three files keep context between sessions — read all at the start of a session and after `/clear`, before starting new work:
 
-- **[`docs/SNAPSHOT.md`](docs/SNAPSHOT.md)** — operational "where are we right now": what's done recently, in progress, known issues, next steps, test status, uncommitted work. **Overwrite sections each session — don't append.** This is a current-state snapshot, not a log.
+- **`docs/SNAPSHOT.md`** (gitignored, per clone) — operational "where are we right now": what's done recently, in progress, known issues, next steps, test status, uncommitted work. **Overwrite sections each session — don't append.** This is a current-state snapshot, not a log.
 - **[`docs/HISTORY.md`](docs/HISTORY.md)** — append-only chronology, newest milestone on top, one block per coherent unit of work (not per commit), one line per paragraph or bullet (no hard wraps). This is the durable record.
 - **[`docs/BACKLOG.md`](docs/BACKLOG.md)** — committed backlog of planned-but-not-started work (one section per item, with rationale + remaining steps). Move an item out once it's in progress. Travels with the repo, unlike `SNAPSHOT.md`.
 

@@ -97,7 +97,8 @@ Notes for a fork:
 - `RELAYOUT_FEED_URL` should point where *your* CI publishes `appcast.xml` (the gh-pages step publishes to your fork's gh-pages automatically — e.g. `https://<owner>.github.io/<repo>/appcast.xml`).
 - For the Homebrew tap, create your own `homebrew-<name>` repo, add a write deploy key as the `TAP_DEPLOY_KEY` secret, and set `RELAYOUT_TAP_REPO`.
 - The Windows port's About link (`windows/Identity.swift`) is stamped by CI from `RELAYOUT_REPO_SLUG` / `github.repository` — nothing to edit.
-- On a tag, `build-windows` (x64 + arm64) builds the installer and the portable SFX and attaches them to the Release the macOS job created; the version comes from the tag. No Windows secrets: the files are not Authenticode-signed yet.
+- On a tag, `build-windows` (x64 + arm64) builds the installer and the portable SFX with a read-only token, and `attach-windows` attaches whatever built to the Release the macOS job created; the version comes from the tag. No Windows secrets: the files are not Authenticode-signed yet.
+- Workflows grant `GITHUB_TOKEN` nothing at the top level; each job asks for what it needs, and `contents: write` sits only on the jobs that publish (`build` on macOS, `attach-windows`, `resign-appcast`). Actions are pinned by commit SHA. The `guardrails` workflow runs `jactionlint` over the workflows and `agnix` over the agent configs on `main` and pull requests, with no baseline: a new finding fails it.
 - The remaining signing/notarization secrets (top of this file) are yours to create — they were never shared with the upstream repo.
 
 ## Cutting a release

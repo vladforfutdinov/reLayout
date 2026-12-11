@@ -18,6 +18,14 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.3 — CI hardening
+
+- Least privilege: every workflow grants `GITHUB_TOKEN` nothing at the top level (`permissions: {}`) or `contents: read`; `contents: write` sits only on the jobs that publish — the macOS `build` (creates the Release, pushes the appcast), `resign-appcast`'s one job, and a new `attach-windows`. `build-windows` used to hold the write token while choco installed 7-Zip and Inno Setup and the third-party `gha-setup-swift` ran; it now builds with `contents: read` and uploads artifacts, and `attach-windows` (ubuntu, `needs: build-windows`, runs even if one arch failed) downloads them and runs `gh release upload`. The macOS job keeps write: its only download is the hash-checked Sparkle tarball.
+- `actions/checkout` (v5.1.0), `actions/upload-artifact` (v4.6.2) and `actions/download-artifact` (v4.3.0) pinned by commit SHA, same majors as before. `concurrency`: a release run of `build` is grouped by tag name (a tag push and a dispatch rebuild of the same tag wait for each other, never cancelled halfway), artifact-only dispatch runs stay ungrouped; `core` per pull request/ref, superseded runs cancelled. `timeout-minutes` on every job (build 60, build-windows 30, attach 10, core 20/30, e2e 30, resign 10). Three shellcheck findings in `build.yml`: the feed check no longer pipes `curl` into `grep -q` under pipefail (a race that could fail a good check), `generate_appcast` is found by a glob instead of `ls`, the keychain list keeps its deliberate split with a reasoned `shellcheck disable`.
+- `guardrails` workflow (from the unpushed `chore/guardrails-ci` of 2026-10-24): `jactionlint` 2.3.0 and `agnix` 0.59.3 on `main` and pull requests. No baseline: jactionlint finds nothing after the fixes, so any new finding fails. agnix flagged CLAUDE.md's link to the gitignored `docs/SNAPSHOT.md` on a clean clone; the path is now plain code instead of a link.
+- Reviewed by two reviewers (security; release path): no regression found, all pinned SHAs match their tags; their concurrency findings are fixed above. Not fixed, pre-existing: the gh-pages clones put the token in the remote URL (`pages/.git/config`, only repo code runs after), and a failed feed check or tap step after the Release exists skips `build-windows`.
+- Verified locally: `jactionlint` exit 0 and `agnix` exit 0 (0 errors, 0 warnings) on a clean worktree of HEAD plus the change. Not run on GitHub yet; `attach-windows` runs first on the next tag.
+
 ## v1.4.3 released
 
 - Tag `v1.4.3` on `59cc638` (notes `docs/release-notes/v1.4.3.md`, `-windows.md`); `main` pushed, `origin/main` = `59cc638`. Gate on `59cc638`: `run-tests.sh` 45 passed, `swift test` 172 passed. CI `build` (tag) and `core` green; release has dmg, zip, Windows setup + portable for x64 and arm64; `appcast.xml` on `gh-pages` serves 1.4.3 with the macOS notes.

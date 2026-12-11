@@ -9,7 +9,7 @@ final class LayoutPairTests: XCTestCase {
     struct Table: LayoutMaps {
         var charToStroke: [String: KeyStroke] = [:]
         var strokeToChar: [KeyStroke: String] = [:]
-        var isCyrillic = false
+        var script = Script.common
 
         /// - Parameters: `base`/`shift` are " | "-joined physical rows; unicode scalars,
         ///   not Characters, so a Hebrew combining mark keeps its own key.
@@ -23,7 +23,7 @@ final class LayoutPairTests: XCTestCase {
                     }
                 }
             }
-            isCyrillic = strokeToChar.values.contains { $0.unicodeScalars.first.map(isCyrLetter) ?? false }
+            script = layoutScript(strokeToChar)
         }
     }
 

@@ -161,7 +161,7 @@ final class Layout: AutoLayout {
     let source: TISInputSource
     private(set) var charToStroke: [String: KeyStroke] = [:]
     private(set) var strokeToChar: [KeyStroke: String] = [:]
-    private(set) var isCyrillic = false
+    private(set) var script = Script.common
 
     var name: String {
         TISGetInputSourceProperty(source, kTISPropertyLocalizedName)
@@ -215,7 +215,7 @@ final class Layout: AutoLayout {
         }
         (charToStroke, strokeToChar) = layoutTables(samples)
         if charToStroke.isEmpty { return nil }
-        isCyrillic = strokeToChar.values.contains { $0.unicodeScalars.first.map(isCyrLetter) ?? false }
+        script = layoutScript(strokeToChar)
     }
 
     // Enabled keyboard layouts, in the system input-menu order

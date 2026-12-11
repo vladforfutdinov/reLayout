@@ -12,7 +12,7 @@ final class WinLayout: AutoLayout {
     let id: String
     private(set) var charToStroke: [String: KeyStroke] = [:]
     private(set) var strokeToChar: [KeyStroke: String] = [:]
-    private(set) var isCyrillic = false
+    private(set) var script = Script.common
 
     private init(_ hkl: HKL) {
         self.hkl = hkl
@@ -121,6 +121,6 @@ final class WinLayout: AutoLayout {
             }
         }
         (charToStroke, strokeToChar) = layoutTables(samples)
-        isCyrillic = strokeToChar.values.contains { $0.unicodeScalars.first.map(isCyrLetter) ?? false }
+        script = layoutScript(strokeToChar)
     }
 }

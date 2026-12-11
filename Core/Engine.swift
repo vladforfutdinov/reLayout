@@ -24,7 +24,11 @@ public struct KeyStroke: Hashable {
 public protocol LayoutMaps {
     var charToStroke: [String: KeyStroke] { get }
     var strokeToChar: [KeyStroke: String] { get }
-    var isCyrillic: Bool { get }
+    var script: Script { get }
+}
+
+extension LayoutMaps {
+    public var isCyrillic: Bool { script == .cyrillic }
 }
 
 /// Builds a layout's two tables from samples of what each key stroke types, in any order.

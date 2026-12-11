@@ -8,7 +8,7 @@ final class EngineTests: XCTestCase {
     struct FakeLayout: AutoLayout {
         var charToStroke: [String: KeyStroke]
         var strokeToChar: [KeyStroke: String]
-        var isCyrillic: Bool
+        var script: Script
         var languageCode: String?
     }
 
@@ -34,8 +34,8 @@ final class EngineTests: XCTestCase {
             lC2S[lat] = st; lS2C[st] = lat
             cC2S[cyr] = st; cS2C[st] = cyr
         }
-        return (FakeLayout(charToStroke: lC2S, strokeToChar: lS2C, isCyrillic: false, languageCode: "en"),
-                FakeLayout(charToStroke: cC2S, strokeToChar: cS2C, isCyrillic: true, languageCode: "uk"))
+        return (FakeLayout(charToStroke: lC2S, strokeToChar: lS2C, script: .latin, languageCode: "en"),
+                FakeLayout(charToStroke: cC2S, strokeToChar: cS2C, script: .cyrillic, languageCode: "uk"))
     }
 
     func testPlanRetypeAndScriptRunsFollowThePressedKeys() {
@@ -43,9 +43,9 @@ final class EngineTests: XCTestCase {
         let plain = KeyStroke(keyCode: 50, mods: 0), opt = KeyStroke(keyCode: 32, mods: 8)
         let g = KeyStroke(keyCode: 5, mods: 0), h = KeyStroke(keyCode: 4, mods: 0), j = KeyStroke(keyCode: 38, mods: 0)
         let uk = FakeLayout(charToStroke: ["ґ": opt, "п": g, "р": h, "о": j],
-                            strokeToChar: [plain: "ґ", opt: "ґ", g: "п", h: "р", j: "о"], isCyrillic: true, languageCode: "uk")
+                            strokeToChar: [plain: "ґ", opt: "ґ", g: "п", h: "р", j: "о"], script: .cyrillic, languageCode: "uk")
         let us = FakeLayout(charToStroke: ["`": plain, "¨": opt, "g": g, "h": h, "j": j],
-                            strokeToChar: [plain: "`", opt: "¨", g: "g", h: "h", j: "j"], isCyrillic: false, languageCode: "en")
+                            strokeToChar: [plain: "`", opt: "¨", g: "g", h: "h", j: "j"], script: .latin, languageCode: "en")
         let model: (String) -> TrigramModel? = { _ in nil }
         XCTAssertEqual(planRetype("ґґґ", enabled: [us, uk], curIdx: 1, model: model)?.out, "¨¨¨")
         XCTAssertEqual(planRetype("ґґґ", enabled: [us, uk], curIdx: 1, model: model, strokes: [plain, plain, plain])?.out, "```")
@@ -58,9 +58,9 @@ final class EngineTests: XCTestCase {
         // Ukrainian-PC: ґ on ` (50) and Option+U (32); the reverse map guessed Option+U.
         let plain = KeyStroke(keyCode: 50, mods: 0), opt = KeyStroke(keyCode: 32, mods: 8), a = KeyStroke(keyCode: 0, mods: 0)
         let uk = FakeLayout(charToStroke: ["ґ": opt, "ф": a], strokeToChar: [plain: "ґ", opt: "ґ", a: "ф"],
-                            isCyrillic: true, languageCode: "uk")
+                            script: .cyrillic, languageCode: "uk")
         let us = FakeLayout(charToStroke: ["`": plain, "¨": opt, "a": a], strokeToChar: [plain: "`", opt: "¨", a: "a"],
-                            isCyrillic: false, languageCode: "en")
+                            script: .latin, languageCode: "en")
         XCTAssertEqual(transliterate("ґґ", from: uk, to: us, strokes: [plain, nil]), "`¨")
         XCTAssertEqual(transliterate("ґ", from: uk, to: us), "¨")   // no strokes: the reverse map
         XCTAssertEqual(transliterate("Ф", from: uk, to: us, strokes: [a]), "A")   // Caps Lock: a capital on a plain key

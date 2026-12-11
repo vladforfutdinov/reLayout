@@ -8,7 +8,7 @@ final class BoundaryTests: XCTestCase {
     struct L: AutoLayout {
         var charToStroke: [String: KeyStroke]
         var strokeToChar: [KeyStroke: String]
-        var isCyrillic: Bool
+        var script: Script
         var languageCode: String?
     }
 
@@ -22,8 +22,8 @@ final class BoundaryTests: XCTestCase {
             let st = KeyStroke(keyCode: k, mods: 0)
             lc[a] = st; ls[st] = a; cc[b] = st; cs[st] = b
         }
-        return (L(charToStroke: lc, strokeToChar: ls, isCyrillic: false, languageCode: "en"),
-                L(charToStroke: cc, strokeToChar: cs, isCyrillic: true, languageCode: "ru"))
+        return (L(charToStroke: lc, strokeToChar: ls, script: .latin, languageCode: "en"),
+                L(charToStroke: cc, strokeToChar: cs, script: .cyrillic, languageCode: "ru"))
     }
 
     private struct State {

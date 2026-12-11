@@ -4,6 +4,15 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.3 — isCyrillic → Script designed, not started
+
+- The engine knows two scripts only: `LayoutMaps.isCyrillic`, about 55 sites in `Core/`, 16 in the apps, 83 in tests; a Thai layout counts as the Latin side, fallback languages are fixed (ru+uk / en). The owner wants an arbitrary set of scripts. Draft (open `Script` with ISO 15924 codes, layout script = majority of base-layer letters, characterization of every keylayout/KLID first, third-script behavior change in its own commit) handed to session `local_691b66e0-58ae-4eb5-b7b6-5cf2aab6ced7`; three questions to the owner open there. Thai auto-correct is not the aim: Thai has no spaces between words; the Thai→English direction would be feasible with a `th` model.
+- Moving trigram models out of the bundle was weighed and not taken: they already load lazily per enabled language; 916 KB of a 2.2 MB app, ~400 KB gzipped. Worth revisiting only with many more languages; a compact binary model format would give most of the gain without a network path.
+
+## After v1.4.3 — Thai hotkey checked in TextEdit, Safari and Chrome
+
+- A one-off probe (scratch, not in the repo) typed the Thai pass's hotkey scenarios into other apps in the macOS VM (ABC + Kedmanee, dev build at `2f20675`) and read the field over Accessibility: TextEdit, Safari `<textarea>`, Chrome `<textarea>` 16/16 each. None drops a leading mark the way Windows RichEdit does. Chrome was installed in the VM for it (Google LLC signature verified). The probe's own pitfall: a process without a run loop reads a stale current input source from TIS.
+
 ## After v1.4.3 — other Thai layouts checked once, not kept in e2e
 
 - The Thai e2e pass was run once per Thai key map the OS ships, each alone with Latin, through a temporary `ThaiLayout` list in both harnesses: macOS Kedmanee, Pattachote and Thai-QWERTY (phonetic; its tone marks are on `'` and `[`), Windows Kedmanee and Pattachote (`0001041E`; no Thai-QWERTY on Windows). macOS 64/64, Windows 43/43, green on the first run and again after review fixes; no app change needed: the engine reads every layout from what the OS samples, and its mark rules go by Unicode category, not by layout. The pass went back to Kedmanee alone (owner's call): the other layouts add run time and found nothing.

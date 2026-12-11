@@ -161,126 +161,96 @@ func loadLayout(_ klid: String) -> HKL? {
     klid.withCString(encodedAs: UTF16.self) { LoadKeyboardLayoutW($0, 0) }
 }
 
-/// The keys of one Thai layout for the Thai pass: (Latin keys, what they type there).
-struct ThaiLayout {
-    let klid: String
-    let word: (String, String)        // consonant, mark, consonant
-    let endMark: (String, String)     // ends in a mark
-    let twoMarks: (String, String)    // two marks in a row at the end
-    let markGone: (String, String, String)   // keys with a Backspace after the mark, Latin left, Thai left
-    let noMark: (String, String)
-    // A Latin word whose Thai reading starts with marks: what RichEdit keeps of it, and
-    // what that converts back to.
-    let markFirst: (String, String, String)
-}
-
-let thaiLayouts = [
-    // Kedmanee: w ไ, f ด, h ้, m ท, u ี, j ่, d ก, o น, g เ, 9 ต, v อ.
-    ThaiLayout(klid: "0000041E", word: ("9jv", "ต่อ"), endMark: ("wfh", "ได้"), twoMarks: ("muj", "ที่"),
-               markGone: ("9j\u{8}v", "9v", "ตอ"), noMark: ("dog", "กนเ"), markFirst: ("hello", "สสน", "llo")),
-    // Pattachote: w ต, y ่, r อ, f ก, h ี, a ้, s ท, k น, i ม, t ร, e ย, l เ, o ว.
-    ThaiLayout(klid: "0001041E", word: ("wyr", "ต่อ"), endMark: ("fha", "กี้"), twoMarks: ("shy", "ที่"),
-               markGone: ("wy\u{8}r", "wr", "ตอ"), noMark: ("kit", "นมร"), markFirst: ("hello", "ยเเว", "ello")),
-]
-
-/// The hotkey with en-US and one Thai layout as the only layouts (argument `thai`),
-/// for each layout in `thaiLayouts`. The other loaded layouts are unloaded, and Thai
-/// after the pass: scripts/e2e-win.ps1 then puts the user's own list back.
+/// The hotkey with en-US and Thai Kedmanee as the only layouts (argument `thai`).
+/// The other loaded layouts are unloaded, and Thai after the pass:
+/// scripts/e2e-win.ps1 then puts the user's own list back.
 func runThai() -> Int32 {
     pause(500)
     let before = layouts()
-    guard let l = before.first(where: { lang($0) == 0x0409 }) else {
-        say("SKIP  need en-US; have \(before.map { String(lang($0), radix: 16) })")
+    guard let l = before.first(where: { lang($0) == 0x0409 }), let thai = loadLayout("0000041E") else {
+        say("SKIP  need en-US and the Thai layout; have \(before.map { String(lang($0), radix: 16) })")
         return 1
     }
     latin = l
     requireFocus()
-    before.filter { lang($0) != 0x0409 }.forEach { UnloadKeyboardLayout($0) }
-    var thai: HKL?
-    cleanup = { select(latin); thai.map { _ = UnloadKeyboardLayout($0) } }
-    for t in thaiLayouts {
-        thai.map { _ = UnloadKeyboardLayout($0) }
-        thai = loadLayout(t.klid).flatMap { lang($0) == 0x041E ? $0 : nil }   // no match loads the default layout
-        pause(800)
-        let now = layouts()
-        guard let th = thai, Set(now.map(lang)) == [0x0409, 0x041E], now.count == 2 else {
-            say("SKIP  could not get en-US + Thai \(t.klid) alone; have \(now.map { String(UInt(bitPattern: Int(bitPattern: UnsafeRawPointer($0))), radix: 16) })")
-            return 1
-        }
-        say("layouts en-US + Thai \(t.klid)")
-        thaiCases(t, th)
+    cleanup = { select(latin); UnloadKeyboardLayout(thai) }
+    before.filter { ![0x0409, 0x041E].contains(lang($0)) }.forEach { UnloadKeyboardLayout($0) }
+    pause(800)
+    let now = layouts().map(lang)
+    guard Set(now) == [0x0409, 0x041E] else {
+        say("SKIP  could not get en-US + Thai alone; have \(now.map { String($0, radix: 16) })")
+        return 1
     }
-    say(failures == 0 ? "\nall passed" : "\n\(failures) failed")
-    return Int32(failures)
-}
+    say("layouts \(now.map { String($0, radix: 16) })")
+    let th = 0x041E
 
-func thaiCases(_ t: ThaiLayout, _ thai: HKL) {
-    let th = 0x041E, n = "thai/\(t.klid): "
-    reset(); type(t.word.0); hotkey()
-    expect(n + "typed word becomes its Thai word", t.word.1, language: th)
+    reset(); type("9jv"); hotkey()
+    expect("thai: typed 9jv becomes its Thai word", "ต่อ", language: th)
     hotkey()
-    expect(n + "undo erases the mark as its own key", t.word.0, cyrillic: false)
+    expect("thai: undo erases the mark as its own key", "9jv", cyrillic: false)
 
     // RichEdit checks Thai sequences: a mark with no consonant under it never lands,
-    // so the field holds fewer characters than the keys pressed.
-    reset("ab"); select(thai); type(t.markFirst.0); hotkey()
-    expect(n + "a typed word with a mark is left alone, nothing erased", "ab" + t.markFirst.1, settle: 1200)
+    // so the field holds fewer characters than the keys pressed ("สสน" of "้ำสสน").
+    reset("ab"); select(thai); type("hello"); hotkey()
+    expect("thai: a typed word with a mark is left alone, nothing erased", "abสสน", settle: 1200)
 
-    reset(); select(thai); type(t.markGone.0); hotkey()
-    expect(n + "Backspace takes the mark alone", t.markGone.1, cyrillic: false)
+    reset(); select(thai); type("9j"); key(scanBackspace, down: true); key(scanBackspace, down: false); type("v"); hotkey()
+    expect("thai: Backspace takes the mark alone", "9v", cyrillic: false)
 
-    if t.klid == "0000041E" {
-        reset(); select(thai); type("1")
-        key(scanRShift, down: true); key(scanEquals, down: true); key(scanEquals, down: false); key(scanRShift, down: false)
-        type("2"); hotkey()
-        expect(n + "a Thai digit stays in the word", "1+2", cyrillic: false)
-    }
+    reset(); select(thai); type("1")
+    key(scanRShift, down: true); key(scanEquals, down: true); key(scanEquals, down: false); key(scanRShift, down: false)
+    type("2"); hotkey()
+    expect("thai: a Thai digit stays in the word", "1+2", cyrillic: false)
 
-    reset(t.word.1, selectAll: true); select(thai); hotkey()
-    expect(n + "selection converts", t.word.0, cyrillic: false)
+    reset("ต่อ", selectAll: true); select(thai); hotkey()
+    expect("thai: selection converts", "9jv", cyrillic: false)
     hotkey()
-    expect(n + "selection pressed again goes back", t.word.1, language: th)
+    expect("thai: selection pressed again goes back", "ต่อ", language: th)
 
+    // Thai keys (Kedmanee): w ไ, f ด, h ้, m ท, u ี, j ่, d ก, o น, g เ, 9 ต, v อ.
     // Text before the word shows a Backspace too many; a mark left behind, one too few.
-    reset("ab "); type(t.endMark.0); hotkey()
-    expect(n + "word ending in a mark, text before it kept", "ab " + t.endMark.1, language: th)
+    reset("ab "); type("wfh"); hotkey()
+    expect("thai: word ending in a mark, text before it kept", "ab ได้", language: th)
     hotkey()
-    expect(n + "its undo erases the end mark alone", "ab " + t.endMark.0, cyrillic: false)
+    expect("thai: its undo erases the end mark alone", "ab wfh", cyrillic: false)
 
-    reset("ab "); type(t.twoMarks.0); hotkey()
-    expect(n + "two marks in a row", "ab " + t.twoMarks.1, language: th)
+    reset("ab "); type("muj"); hotkey()
+    expect("thai: two marks in a row", "ab ที่", language: th)
     hotkey()
-    expect(n + "their undo erases each mark", "ab " + t.twoMarks.0, cyrillic: false)
+    expect("thai: their undo erases each mark", "ab muj", cyrillic: false)
 
-    reset("ab "); select(thai); type(t.markGone.0); hotkey()
-    expect(n + "Backspace on a mark, then the hotkey", "ab " + t.markGone.1, cyrillic: false)
+    reset("ab "); select(thai); type("9j\u{8}v"); hotkey()
+    expect("thai: Backspace on a mark, then the hotkey", "ab 9v", cyrillic: false)
     hotkey()
-    expect(n + "and its undo", "ab " + t.markGone.2, language: th)
+    expect("thai: and its undo", "ab ตอ", language: th)
 
-    reset("ab "); select(thai); type(t.noMark.0); hotkey()
-    expect(n + "a word with no mark typed on Thai", "ab " + t.noMark.0, cyrillic: false)
+    reset("ab "); select(thai); type("dog"); hotkey()
+    expect("thai: a word with no mark typed on Thai", "ab dog", cyrillic: false)
     hotkey()
-    expect(n + "its undo", "ab " + t.noMark.1, language: th)
+    expect("thai: its undo", "ab กนเ", language: th)
 
-    reset("ab "); type(t.word.0 + " "); hotkey()
-    expect(n + "word and space after it", "ab " + t.word.1 + " ", language: th)
+    reset("ab "); type("9jv "); hotkey()
+    expect("thai: word and space after it", "ab ต่อ ", language: th)
     hotkey()
-    expect(n + "undo keeps the space", "ab " + t.word.0 + " ", cyrillic: false)
+    expect("thai: undo keeps the space", "ab 9jv ", cyrillic: false)
 
-    reset(t.word.0, selectAll: true); hotkey()
-    expect(n + "Latin selection converts", t.word.1, language: th)
+    reset("9jv", selectAll: true); hotkey()
+    expect("thai: Latin selection converts", "ต่อ", language: th)
     hotkey()
-    expect(n + "Latin selection pressed again goes back", t.word.0, cyrillic: false)
+    expect("thai: Latin selection pressed again goes back", "9jv", cyrillic: false)
 
     // The typed word the hotkey refuses (a mark the field may have dropped) still
     // converts as a selection: there the field's own text is read.
-    reset(); select(thai); type(t.markFirst.0); hotkey()
-    expect(n + "typed mark-first word left alone", t.markFirst.1, settle: 1200)
+    reset(); select(thai); type("hello"); hotkey()
+    expect("thai: typed mark-first word left alone", "สสน", settle: 1200)
     _ = SendMessageW(edit, UINT(EM_SETSEL), 0, -1); hotkey()
-    expect(n + "the same word converts as a selection", t.markFirst.2, cyrillic: false)
+    expect("thai: the same word converts as a selection", "llo", cyrillic: false)
 
     reset(); type("hello ")
-    expect(n + "no auto-fix without a Thai model", "hello ", cyrillic: false, settle: 800)
+    expect("thai: no auto-fix without a Thai model", "hello ", cyrillic: false, settle: 800)
+
+    say(failures == 0 ? "\nall passed" : "\n\(failures) failed")
+    return Int32(failures)
 }
 
 func runScenarios() -> Int32 {

@@ -4,10 +4,9 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
-## After v1.4.3 — Thai pass over each Thai key map
+## After v1.4.3 — other Thai layouts checked once, not kept in e2e
 
-- The Thai e2e pass now runs once per Thai key map the OS ships, each alone with Latin: macOS Kedmanee, Pattachote and Thai-QWERTY (phonetic; its tone marks are on `[` and `'`, so a typed Thai word carries Latin punctuation keys), Windows Kedmanee and Pattachote (`0001041E`; Windows has no Thai-QWERTY; its non-ShiftLock variants `0002041E`/`0003041E` have the same keys and are left out). The macOS cleanup now leaves on a Thai layout that was on before the run. Each layout is one `ThaiLayout` entry: the same scenarios with that layout's keys. Key maps on macOS taken from `UCKeyTranslate`; on Windows the e2e run itself confirmed them (an SSH session has no desktop and cannot load a layout to sample).
-- Results: macOS 64/64 (22 Kedmanee, 21 each other: the Thai digit check is Kedmanee-only), Windows 43/43 — green on the first run, no bug found. Kept for coverage: the engine reads every layout from what the OS samples, and Thai-QWERTY is the only case of marks on punctuation keys. Windows deadline 360 → 600 s.
+- The Thai e2e pass was run once per Thai key map the OS ships, each alone with Latin, through a temporary `ThaiLayout` list in both harnesses: macOS Kedmanee, Pattachote and Thai-QWERTY (phonetic; its tone marks are on `'` and `[`), Windows Kedmanee and Pattachote (`0001041E`; no Thai-QWERTY on Windows). macOS 64/64, Windows 43/43, green on the first run and again after review fixes; no app change needed: the engine reads every layout from what the OS samples, and its mark rules go by Unicode category, not by layout. The pass went back to Kedmanee alone (owner's call): the other layouts add run time and found nothing.
 
 ## After v1.4.3 — e2e hardened before the Thai release
 

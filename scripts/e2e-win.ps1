@@ -6,7 +6,7 @@
 # Hands off the VM's keyboard and mouse while it runs.
 # -Trace: also turn on the dev build's key log and print it on failure.
 # -Spell: run with the spell-check option on, plus the scenarios only it decides.
-# -Thai: the Thai pass instead (en-US + one Thai layout alone at a time: Kedmanee, then Pattachote).
+# -Thai: the Thai pass instead (en-US + Thai Kedmanee alone for its duration).
 param([switch]$Trace, [switch]$Spell, [switch]$Thai)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -66,7 +66,7 @@ try {
     $mode = if ($Thai) { ' thai' } elseif ($Spell) { ' spell' } else { '' }
     Start-Interactive 'relayout-e2e' "`"$harness`"$mode > `"$log`" 2>&1"
 
-    $deadline = (Get-Date).AddSeconds(600)
+    $deadline = (Get-Date).AddSeconds(360)
     do {
         Start-Sleep -Seconds 2
         $out = if (Test-Path $log) { Get-Content $log -Raw -Encoding utf8 } else { '' }

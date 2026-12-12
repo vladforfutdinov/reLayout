@@ -8,7 +8,7 @@ final class BoundaryTests: XCTestCase {
     struct L: AutoLayout {
         var charToStroke: [String: KeyStroke]
         var strokeToChar: [KeyStroke: String]
-        var isCyrillic: Bool
+        var script: Script
         var languageCode: String?
     }
 
@@ -22,8 +22,8 @@ final class BoundaryTests: XCTestCase {
             let st = KeyStroke(keyCode: k, mods: 0)
             lc[a] = st; ls[st] = a; cc[b] = st; cs[st] = b
         }
-        return (L(charToStroke: lc, strokeToChar: ls, isCyrillic: false, languageCode: "en"),
-                L(charToStroke: cc, strokeToChar: cs, isCyrillic: true, languageCode: "ru"))
+        return (L(charToStroke: lc, strokeToChar: ls, script: .latin, languageCode: "en"),
+                L(charToStroke: cc, strokeToChar: cs, script: .cyrillic, languageCode: "ru"))
     }
 
     private struct State {
@@ -53,9 +53,9 @@ final class BoundaryTests: XCTestCase {
         var s = State()
         let g = latin.charToStroke["g"]!, h = latin.charToStroke["h"]!
         for (c, st) in [("g", g), ("h", h), ("b", latin.charToStroke["b"]!), ("?", KeyStroke(keyCode: 10, mods: 0))] {
-            _ = s.run.feed(c, stroke: st, mapsToCyrillic: { _ in false })
+            _ = s.run.feed(c, stroke: st, mapsToLetter: { _ in false })
         }
-        _ = s.run.feed(" ", mapsToCyrillic: { _ in false })
+        _ = s.run.feed(" ", mapsToLetter: { _ in false })
         var seen: [KeyStroke?] = []
         let r = evaluateBoundary(word: "ghb", trail: "?", cur: latin, enabled: [latin, cyr],
                                  run: &s.run, edits: &s.edits, learned: &s.learned, chainTarget: &s.chain,
@@ -111,7 +111,7 @@ final class BoundaryTests: XCTestCase {
                                  run: &s.run, edits: &s.edits, learned: &s.learned, chainTarget: &s.chain,
                                  excluded: { false }, decide: { w, _, _ in (cyr, w, false, false) })
         guard case .switchLayout(let t) = r.action else { return XCTFail("expected a switch") }
-        XCTAssertTrue(t.isCyrillic)
+        XCTAssertEqual(t.script, .cyrillic)
     }
 
     func testKeysThatMayDeleteOrSelectArmRevertLearning() {

@@ -12,7 +12,7 @@ final class WinLayout: AutoLayout {
     let id: String
     private(set) var charToStroke: [String: KeyStroke] = [:]
     private(set) var strokeToChar: [KeyStroke: String] = [:]
-    private(set) var isCyrillic = false
+    private(set) var script = Script.common
 
     private init(_ hkl: HKL) {
         self.hkl = hkl
@@ -65,10 +65,9 @@ final class WinLayout: AutoLayout {
         return built
     }
 
-    /// True when layouts of both scripts are installed — auto mode needs the pair.
+    /// True when installed layouts are of two scripts or more — auto mode needs a pair.
     static func crossScriptAvailable() -> Bool {
-        let all = installedList()
-        return all.contains { $0.isCyrillic } && all.contains { !$0.isCyrillic }
+        autoCorrectAvailable(installedList())
     }
 
     /// All installed keyboard layouts, in system order.
@@ -121,6 +120,6 @@ final class WinLayout: AutoLayout {
             }
         }
         (charToStroke, strokeToChar) = layoutTables(samples)
-        isCyrillic = strokeToChar.values.contains { $0.unicodeScalars.first.map(isCyrLetter) ?? false }
+        script = layoutScript(strokeToChar)
     }
 }

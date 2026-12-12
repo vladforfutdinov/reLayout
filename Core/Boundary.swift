@@ -66,7 +66,7 @@ public func evaluateBoundary<L: AutoLayout>(
     }
     let outTrail = transliterate(trail, from: cur, to: d.target, strokes: trailKeys)
     // The short-word rule: a 1-2 letter word waits for a neighbour.
-    guard let fix = run.plan(raw: word + trail, out: d.out + outTrail, cyrillic: d.target.isCyrillic,
+    guard let fix = run.plan(raw: word + trail, out: d.out + outTrail, script: d.target.script,
                              trusted: learned.verdict(learnedKey(word)) == .convert, ambiguous: d.ambiguous)
     else { return (.none, lessons) }
     edits.corrected(word, into: d.out, from: cur, to: d.target)

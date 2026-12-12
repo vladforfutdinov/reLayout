@@ -6,10 +6,11 @@ import XCTest
 // verbatim; "·" marks a key that types nothing.
 final class LayoutPairTests: XCTestCase {
 
-    struct Table: LayoutMaps {
+    struct Table: AutoLayout {
         var charToStroke: [String: KeyStroke] = [:]
         var strokeToChar: [KeyStroke: String] = [:]
-        var isCyrillic = false
+        var script = Script.common
+        var languageCode: String?
 
         /// - Parameters: `base`/`shift` are " | "-joined physical rows; unicode scalars,
         ///   not Characters, so a Hebrew combining mark keeps its own key.
@@ -23,7 +24,7 @@ final class LayoutPairTests: XCTestCase {
                     }
                 }
             }
-            isCyrillic = strokeToChar.values.contains { $0.unicodeScalars.first.map(isCyrLetter) ?? false }
+            script = layoutScript(strokeToChar)
         }
     }
 
@@ -155,7 +156,7 @@ final class LayoutPairTests: XCTestCase {
     // Thai typed as meant for English: the leading ้ is a mark, still part of the word.
     func testThaiMarkFirstWordBuffersWhole() {
         var run = AutoRun()
-        for k in ["้", "ำ", "ส", "ส", "น"] { _ = run.feed(k, mapsToCyrillic: { _ in false }) }
+        for k in ["้", "ำ", "ส", "ส", "น"] { _ = run.feed(k, mapsToLetter: { _ in false }) }
         XCTAssertEqual(run.word, "้ำสสน")
     }
 
@@ -163,19 +164,19 @@ final class LayoutPairTests: XCTestCase {
     // "/" trails it, so the hotkey takes all three.
     func testThaiNativeDigitStaysInTypedWord() {
         var run = AutoRun()
-        for k in ["ๅ", "๙", "/"] { _ = run.feed(k, mapsToCyrillic: { _ in false }) }
+        for k in ["ๅ", "๙", "/"] { _ = run.feed(k, mapsToLetter: { _ in false }) }
         XCTAssertEqual(run.word + run.trail, "ๅ๙/")
         XCTAssertEqual(convertWrong("ๅ๙/", src: thai, dst: abc), "1+2")
     }
 
     func testThaiDigitRowKeyBuffersAsWordMaterial() {
-        XCTAssertTrue(mapsToOtherScriptLetter("9", src: abc, dst: thai))
-        XCTAssertTrue(mapsToOtherScriptLetter("j", src: abc, dst: thai))
-        XCTAssertFalse(mapsToOtherScriptLetter("9", src: abc, dst: german))
-        XCTAssertFalse(mapsToOtherScriptLetter("9", src: abc, dst: russianMac))
+        XCTAssertTrue(mapsToWordChar("9", src: abc, dst: thai, connectors: false))
+        XCTAssertTrue(mapsToWordChar("j", src: abc, dst: thai, connectors: false))
+        XCTAssertFalse(mapsToWordChar("9", src: abc, dst: german, connectors: false))
+        XCTAssertFalse(mapsToWordChar("9", src: abc, dst: russianMac, connectors: false))
         var run = AutoRun()
         for k in ["9", "j", "v"] {
-            _ = run.feed(k, mapsToCyrillic: { mapsToOtherScriptLetter(String($0)[...], src: self.abc, dst: self.thai) })
+            _ = run.feed(k, mapsToLetter: { mapsToOtherScript($0, cur: self.abc, enabled: [self.abc, self.thai]) })
         }
         XCTAssertEqual(run.word, "9jv")
     }
@@ -184,7 +185,7 @@ final class LayoutPairTests: XCTestCase {
 
     private func typed(_ keys: [String]) -> AutoRun {
         var run = AutoRun()
-        for k in keys { _ = run.feed(k, stroke: thai.charToStroke[k], mapsToCyrillic: { _ in false }) }
+        for k in keys { _ = run.feed(k, stroke: thai.charToStroke[k], mapsToLetter: { _ in false }) }
         return run
     }
 
@@ -202,7 +203,7 @@ final class LayoutPairTests: XCTestCase {
         var run = typed(["ต", "่"])
         run.backspace(wide: false)
         XCTAssertEqual(run.word, "ต")
-        _ = run.feed("อ", stroke: thai.charToStroke["อ"], mapsToCyrillic: { _ in false })
+        _ = run.feed("อ", stroke: thai.charToStroke["อ"], mapsToLetter: { _ in false })
         XCTAssertEqual(hotkeyOut(run), "9v")
     }
 
@@ -216,7 +217,7 @@ final class LayoutPairTests: XCTestCase {
 
     func testSuperscriptDigitEndsTheWord() {
         var run = AutoRun()
-        for k in ["m", "²"] { _ = run.feed(k, mapsToCyrillic: { _ in false }) }
+        for k in ["m", "²"] { _ = run.feed(k, mapsToLetter: { _ in false }) }
         XCTAssertEqual(run.word, "")
     }
 
@@ -278,11 +279,71 @@ final class LayoutPairTests: XCTestCase {
 
     func testEraseCountsOneBackspacePerKey() {
         var thaiRun = AutoRun(), emojiRun = AutoRun()
-        XCTAssertEqual(thaiRun.plan(raw: "้ำสสน", out: "hello", cyrillic: false, trusted: true)?.erase, 5)
-        XCTAssertEqual(emojiRun.plan(raw: "ghbdtn👍🏽", out: "привет👍🏽", cyrillic: true, trusted: true)?.erase, 7)
+        XCTAssertEqual(thaiRun.plan(raw: "้ำสสน", out: "hello", script: .latin, trusted: true)?.erase, 5)
+        XCTAssertEqual(emojiRun.plan(raw: "ghbdtn👍🏽", out: "привет👍🏽", script: .cyrillic, trusted: true)?.erase, 7)
         var again = PressAgain<Int, Int>()
         again.record(Conversion(original: "9jv", typed: "ต่อ", src: 0, alternatives: [("x", 1)]), since: again.mark)
         guard case .retarget(let erase, _, _, _)? = again.next() else { return XCTFail("no retarget") }
         XCTAssertEqual(erase, 3)
+    }
+
+    // Thai typed, then the layout switched to Latin: the hotkey takes Thai as the
+    // text's own script and retypes it on the current layout.
+    func testHotkeyAfterSwitchFromThaiConvertsTheThaiText() {
+        let p = planRetype("้ำสสน", enabled: [abc, russianMac, thai], curIdx: 0, model: { _ in nil })
+        XCTAssertEqual(p?.out, "hello")
+        XCTAssertEqual(p?.src.script, .thai)
+        XCTAssertEqual(p?.dst.script, .latin)
+    }
+
+    func testMixedScriptWordNeedsBothScriptsEnabled() {
+        XCTAssertTrue(isMixedScriptWord("helλο", enabled: [abc, greek]))
+        XCTAssertFalse(isMixedScriptWord("helλο", enabled: [abc, russianMac]))
+        XCTAssertTrue(isMixedScriptWord("ghjсто", enabled: [abc, russianMac]))
+        XCTAssertTrue(isMixedScriptWord("[jhошо", enabled: [abc, russianMac]))
+        XCTAssertFalse(isMixedScriptWord("hλп", enabled: [abc, greek, russianMac]))
+        XCTAssertFalse(isMixedScriptWord("hello", enabled: [abc, greek]))
+    }
+
+    func testKeysThatTypeALetterOfAnotherEnabledScript() {
+        XCTAssertTrue(mapsToOtherScript("9", cur: abc, enabled: [abc, thai]))
+        XCTAssertTrue(mapsToOtherScript(",", cur: abc, enabled: [abc, russianMac]))
+        XCTAssertFalse(mapsToOtherScript(";", cur: abc, enabled: [abc, german]))   // ö: same script
+        XCTAssertFalse(mapsToOtherScript("-", cur: abc, enabled: [abc, russianMac]))
+        XCTAssertFalse(mapsToOtherScript("9", cur: abc, enabled: [abc, russianMac]))
+        XCTAssertFalse(mapsToOtherScript(".", cur: russianPC, enabled: [russianPC, german]))   // German "-"
+        XCTAssertFalse(mapsToOtherScript("2", cur: russianPC, enabled: [russianPC, french]))   // AZERTY é
+        XCTAssertFalse(mapsToOtherScript("\\", cur: russianPC, enabled: [russianPC, ukrainianPC]))   // ʼ: same script
+    }
+
+    // AZERTY has é on the "2" key: a number typed on Russian stays a number.
+    func testDigitsStayDigitsTowardALatinLayout() {
+        XCTAssertEqual(planRetype("в 2020 году", enabled: [russianPC, french], curIdx: 0, model: { _ in nil })?.out,
+                       "d 2020 ujle")
+    }
+
+    // German has ö on the US ";" key: typed for a Latin layout, punctuation stays punctuation.
+    func testPunctuationIsNoLatinLetterFromAnotherLayout() {
+        XCTAssertNil(autoWordCore("sch;n", src: abc, dst: german))
+        XCTAssertNotNil(autoWordCore("ghbdtn,", src: abc, dst: russianMac))
+    }
+
+    func testDigitsStayDigitsTowardThai() {
+        XCTAssertEqual(convertWrong("hello 2024", src: abc, dst: thai), "้ำสสน 2024")
+    }
+
+    // An Option-layer π is no Greek word without a Greek layout: the text is still Latin.
+    func testStrayLetterOfAnotherScriptKeepsTheSwitchBack() {
+        XCTAssertEqual(planRetype("ghbdtn π", enabled: [abc, russianMac], curIdx: 1, model: { _ in nil })?.out,
+                       "привет π")
+        XCTAssertTrue(isMixedScriptWord("ghjсто", enabled: [abc, russianMac]))
+        XCTAssertTrue(isMixedScriptWord("ghjстоπ", enabled: [abc, russianMac]))
+    }
+
+    // A word left alone is watched for its retype on the script with a model, not on Thai.
+    func testLeftAloneWatchesTheScriptWithBuiltInLanguages() {
+        var e = EditLearning<Table>()
+        e.leftAlone("ghbdtn", cur: abc, enabled: [abc, thai, russianMac]); e.edit()
+        XCTAssertEqual(e.boundary("привет", verdict: nil), [.convert("ghbdtn", to: "привет")])
     }
 }

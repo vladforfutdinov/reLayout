@@ -24,7 +24,7 @@ public struct KeyStroke: Hashable {
 public protocol LayoutMaps {
     var charToStroke: [String: KeyStroke] { get }
     var strokeToChar: [KeyStroke: String] { get }
-    var isCyrillic: Bool { get }
+    var script: Script { get }
 }
 
 /// Builds a layout's two tables from samples of what each key stroke types, in any order.
@@ -111,24 +111,6 @@ public func typedUnits<S: StringProtocol>(_ text: S) -> [String] {
     }
 }
 
-// MARK: - Script detection
-
-public func isCyrLetter(_ u: Unicode.Scalar) -> Bool {
-    (0x0400...0x04FF).contains(u.value) || (0x0500...0x052F).contains(u.value)
-}
-
-public func hasCyr(_ w: Substring) -> Bool { w.unicodeScalars.contains(where: isCyrLetter) }
-
-func isLatinLetter(_ u: Unicode.Scalar) -> Bool {
-    let v = u.value
-    if (0x41...0x5A).contains(v) || (0x61...0x7A).contains(v) { return true }
-    // Latin-1 Supplement + Latin Extended-A/B letters (ä ö ü ß é …), minus × ÷
-    if (0xC0...0x24F).contains(v) && v != 0xD7 && v != 0xF7 { return true }
-    return false
-}
-
-public func hasLatin(_ w: Substring) -> Bool { w.unicodeScalars.contains(where: isLatinLetter) }
-
 // Characters that live INSIDE a word but are not letters: the hyphen ("кое-что")
 // and the Ukrainian apostrophe ("мʼяко", typed as "v\\zrj" — "\\" is ʼ on the
 // Ukrainian layout). The models are built from a plain word list and carry none of
@@ -139,12 +121,6 @@ public func isWordConnector(_ ch: Character) -> Bool {
     ch == "-" || ch == "–" || ch == "—" || ch == "\u{02BC}" || ch == "\u{2019}"
 }
 
-// A word is wrong-but-Cyrillic-target if any of its chars (which src can type) maps
-// to a Cyrillic letter in dst. Catches the Option layer (ß/æ -> ы/э), neither a-z nor Cyrillic.
-func mapsToCyr(_ w: Substring, src: LayoutMaps, dst: LayoutMaps) -> Bool {
-    mapsToWordChar(w, src: src, dst: dst, connectors: false)
-}
-
 // True if `ch`, retyped src -> dst, becomes an intra-word connector.
 public func mapsToConnector(_ ch: Character, src: LayoutMaps, dst: LayoutMaps) -> Bool {
     guard let st = src.charToStroke[String(ch)], let m = dst.strokeToChar[st],
@@ -152,45 +128,36 @@ public func mapsToConnector(_ ch: Character, src: LayoutMaps, dst: LayoutMaps) -
     return isWordConnector(Character(m))
 }
 
-// True if `w` holds a letter (or combining mark) of a script that is neither Latin
-// nor Cyrillic and that `src` itself types — Thai text on the Thai layout. Such a
-// token is src-script text the way Latin is on a Latin layout, so the hotkey may
-// retype it on `dst` ("้ำสนด" -> "hello"). A Latin layout (plain "a" on its base
-// layer) types π or µ on Option: not such text.
-func typesOtherScriptLetter(_ w: Substring, src: LayoutMaps) -> Bool {
-    src.charToStroke["a"]?.mods != 0 && w.unicodeScalars.contains { u in
-        !isLatinLetter(u) && !isCyrLetter(u)
-            && (u.properties.isAlphabetic || u.properties.generalCategory == .nonspacingMark)
-            && src.charToStroke[String(u)] != nil
-    }
-}
-
-// True if any char of `w`, retyped src -> dst, becomes a letter (or a combining
-// mark) of a non-Latin script — Thai "9" is ต, "j" is ่ — so the key belongs to a
-// word typed on the wrong layout rather than ending it. The typed-word buffer asks
-// this beside `mapsToWordChar`, which knows only Cyrillic.
-public func mapsToOtherScriptLetter(_ w: Substring, src: LayoutMaps, dst: LayoutMaps) -> Bool {
-    for ch in w {
-        guard let st = src.charToStroke[String(ch)], let m = dst.strokeToChar[st],
-              let f = m.unicodeScalars.first, !isLatinLetter(f) else { continue }
-        if f.properties.isAlphabetic || f.properties.generalCategory == .nonspacingMark { return true }
-    }
-    return false
-}
-
-// True if any char of `w` becomes word material when retyped src -> dst: a
-// Cyrillic letter, or — with `connectors` — an intra-word connector. The
-// Ukrainian apostrophe has no key of its own on a Latin layout, so "мʼяко" is
-// typed "v\\zrj" and the "\\" must not read as punctuation.
+// True if any char of `w` becomes word material when retyped src -> dst: a letter
+// (or combining mark) of dst's script — "," is б on ЙЦУКЕН, "9" is ต and "j" is ่
+// on Thai, ß/æ on Option are ы/э — or, with `connectors`, an intra-word connector.
+// Not a Latin letter: Latin layouts put accented letters on digit and punctuation
+// keys (AZERTY "2" is é, German ";" is ö), which stay digits and punctuation when
+// typed for another layout. The Ukrainian apostrophe has no key of its own on a
+// Latin layout, so "мʼяко" is typed "v\\zrj" and the "\\" must not read as punctuation.
 public func mapsToWordChar(_ w: Substring, src: LayoutMaps, dst: LayoutMaps,
                            connectors: Bool) -> Bool {
     for ch in w {
         guard let st = src.charToStroke[String(ch)], let m = dst.strokeToChar[st],
               let f = m.unicodeScalars.first else { continue }
-        if isCyrLetter(f) { return true }
+        if dst.script != .latin, letterScript(f) == dst.script { return true }
         if connectors, m.count == 1, isWordConnector(Character(m)) { return true }
     }
     return false
+}
+
+/// True when `ch`, typed on `src`, types a letter or a connector on `dst`, a layout of
+/// another script that is not Latin ("," is б, "\\" is ʼ, "9" is ต).
+func joinsWord(_ ch: Character, from src: LayoutMaps, to dst: LayoutMaps) -> Bool {
+    dst.script != src.script && dst.script != .latin
+        && mapsToWordChar(String(ch)[...], src: src, dst: dst, connectors: true)
+}
+
+/// True when `ch`, typed on `cur`, joins a word on an enabled layout (`joinsWord`):
+/// word material for the typed-word run, not a boundary. A char that is itself a
+/// connector joins only mid-word.
+public func mapsToOtherScript<L: LayoutMaps>(_ ch: Character, cur: L, enabled: [L]) -> Bool {
+    !isWordConnector(ch) && enabled.contains { joinsWord(ch, from: cur, to: $0) }
 }
 
 // MARK: - Tokenize + per-word conversion
@@ -213,27 +180,19 @@ func wordTokens(_ text: String) -> [Substring] {
     tokenize(text).filter { !($0.first?.isWhitespace ?? true) }
 }
 
-// Majority script across the letter-bearing word tokens of `text`.
-// true = Cyrillic dominates, false = Latin dominates, nil = no letters or a tie.
-// Used to detect the "wrong" layout from the text itself when the system's
-// current layout no longer matches what was typed (user switched after mistyping).
-public func dominantScript(_ text: String) -> Bool? {
-    var cyr = 0, lat = 0
-    for t in wordTokens(text) {
-        if hasCyr(t) { cyr += 1 } else if hasLatin(t) { lat += 1 }
-    }
-    if cyr > lat { return true }
-    if lat > cyr { return false }
-    return nil
+/// The script most word tokens of `text` are written in (`wordScript`, `among` those
+/// scripts); nil with no letters or a tie. Tells the "wrong" layout from the text
+/// itself when the user switched layout after mistyping.
+public func dominantScript(_ text: String, among: Set<Script>? = nil) -> Script? {
+    var n: [Script: Int] = [:]
+    for t in wordTokens(text) { if let s = wordScript(t, among: among) { n[s, default: 0] += 1 } }
+    guard let top = n.values.max(), n.values.filter({ $0 == top }).count == 1 else { return nil }
+    return n.first { $0.value == top }?.key
 }
 
-// True if `text` has at least one word token of the given script (Cyrillic if
-// `cyrillic`, else Latin-without-Cyrillic).
-public func textHasScript(_ text: String, cyrillic: Bool) -> Bool {
-    for t in wordTokens(text) {
-        if cyrillic ? hasCyr(t) : (hasLatin(t) && !hasCyr(t)) { return true }
-    }
-    return false
+/// True if `text` has a word token written in script `s` (`wordScript`, `among` those scripts).
+public func textHasScript(_ text: String, _ s: Script, among: Set<Script>? = nil) -> Bool {
+    wordTokens(text).contains { wordScript($0, among: among) == s }
 }
 
 // MARK: - Auto-mode word shape
@@ -243,7 +202,7 @@ public func textHasScript(_ text: String, cyrillic: Bool) -> Bool {
 // "было" arrives as ",skj". Auto-mode must treat such chars as word material, but
 // every keyboard also types them as real punctuation, so the shape is vetted here:
 //
-//   - every char must be a letter or map to a Cyrillic letter in `dst`;
+//   - every char must be a letter or map to a letter of `dst`'s script;
 //   - at least two real letters — per-language trigram floors differ, so a
 //     floor-dominated string ("z...", "...") beats the score margin on the floor
 //     difference alone and would retype "..." as "ююю";
@@ -269,9 +228,9 @@ public func autoWordCore(_ w: String, src: LayoutMaps, dst: LayoutMaps) -> Subst
 }
 
 // Per-word conversion. The "wrong" words are those typed in `src` (the active/wrong
-// layout) — identified by script — and only those are converted to `dst`.
-//   src Cyrillic -> convert words containing Cyrillic
-//   src Latin    -> convert words with Latin letters (or src->dst Cyrillic-mapping, e.g. ß/æ)
+// layout) — identified by script — and only those are converted to `dst`: words with
+// src-script letters, and across scripts also words with no dst-script letter whose
+// non-digit keys type one on dst (`mapsToWordChar`: ",kz" is "бля", ß/æ are ы/э).
 // `strokes`: the keys that typed `text` (see `transliterate`); a mixed-script word
 // is still converted by its characters.
 // Returns nil if nothing changed.
@@ -281,20 +240,18 @@ public func convertWrong(_ text: String, src: LayoutMaps, dst: LayoutMaps, strok
         if t.first?.isWhitespace ?? false { acc += t; continue }
         let at = text.distance(from: text.startIndex, to: t.startIndex)
         let keys = Array(strokes.dropFirst(at).prefix(t.count))
-        // Mid-word layout switch: a token carrying both scripts has only its
-        // src-script runs converted — transliterating it whole would drag the
-        // already-correct half through an unrelated layout.
-        if hasCyr(t), hasLatin(t) {
+        // Mid-word layout switch: a token carrying src's script and another (dst's,
+        // across scripts) has only its src-script runs converted — transliterating
+        // it whole would drag the already-correct half through an unrelated layout.
+        let ss = scripts(of: t)
+        if ss.count >= 2, ss.contains(src.script), src.script == dst.script || ss.contains(dst.script) {
             acc += convertScriptRuns(String(t), src: src, dst: dst) ?? String(t)
             continue
         }
-        let wrong: Bool
-        if src.isCyrillic {
-            wrong = hasCyr(t)
-        } else {
-            wrong = !hasCyr(t) && (hasLatin(t) || mapsToCyr(t, src: src, dst: dst)
-                                   || typesOtherScriptLetter(t, src: src))
-        }
+        // A number stays one, though Thai has letters on the digit keys.
+        let wrong = ss.contains(src.script) || (src.script != dst.script && !ss.contains(dst.script)
+                                                && mapsToWordChar(t.filter { !$0.isNumber }[...], src: src, dst: dst,
+                                                                  connectors: false))
         acc += wrong ? transliterate(String(t), from: src, to: dst, strokes: keys) : String(t)
     }
     return acc == text ? nil : acc
@@ -316,7 +273,7 @@ public func convertScriptRuns(_ text: String, src: LayoutMaps, dst: LayoutMaps, 
         if !run.isEmpty { acc += transliterate(run, from: src, to: dst, strokes: runKeys); run = ""; runKeys = [] }
     }
     func isSrcLetter(_ ch: Character) -> Bool {
-        ch.unicodeScalars.contains(where: src.isCyrillic ? isCyrLetter : isLatinLetter)
+        ch.unicodeScalars.contains { letterScript($0) == src.script }
     }
     let chars = Array(text)
     for (i, ch) in chars.enumerated() {

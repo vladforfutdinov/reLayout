@@ -82,3 +82,11 @@ The spell-check option today repairs one-letter typos only in words typed in the
 - Tests in `Tests/ReLayoutCoreTests/`: "чтото" → "что-то", "ктото" → "кто-то", a correctly spelled word untouched, a capitalized word untouched.
 - Check the Windows spell checker's guesses for the same words (depends on an installed Russian language pack); the feature may be macOS-only at first.
 - Risk to weigh before shipping: this duplicates the OS autocorrect; false positives on slang and names are limited by the existing gates (length, single one-edit candidate, `RevertWatch`).
+
+## macOS: warm the spell checker up at launch
+
+With the spell-check option on, the first word after launch waits for `NSSpellChecker` to load its dictionaries: in the dev trace of 2026-12-12 the first decision took 981 ms, 944 of them in two spell checks; later words took 5 ms median, 62 ms p90. Windows already warms its checkers on a thread of their own (`warmSpellCheckers` in `windows/WinAuto.swift`); macOS does not.
+
+**Why:** a first fix that lands a second late reads as a glitch, and the user may revert it, which then learns the word as kept (that very first word was reverted). Owner: not felt in use yet, low priority.
+
+**Steps:** when auto-correct with spell check is on (at launch and when the option is switched on), check one word per language of the enabled layouts' scripts (`scriptLanguages`) off the main thread; confirm in the trace that the first `timing:` line drops to the warm range.

@@ -313,6 +313,7 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertFalse(mapsToOtherScript("9", cur: abc, enabled: [abc, russianMac]))
         XCTAssertFalse(mapsToOtherScript(".", cur: russianPC, enabled: [russianPC, german]))   // German "-"
         XCTAssertFalse(mapsToOtherScript("2", cur: russianPC, enabled: [russianPC, french]))   // AZERTY é
+        XCTAssertFalse(mapsToOtherScript("\\", cur: russianPC, enabled: [russianPC, ukrainianPC]))   // ʼ: same script
     }
 
     // AZERTY has é on the "2" key: a number typed on Russian stays a number.

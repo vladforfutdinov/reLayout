@@ -4,7 +4,7 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
-## After v1.4.3 — layouts carry a Script, the engine works over any set of scripts
+## After v1.4.3 — layouts carry a Script, the engine works over any set of scripts (merged `a9d5946`)
 
 - `LayoutMaps.isCyrillic` replaced by `script: Script` (ISO 15924, `Core/Script.swift`); every rule compares scripts. Two commits: a pure refactor (layouts carry the script, `isCyrillic` derived from it) and the behavior change for third scripts. Owner's answers to the design: open struct, not enum; behavior change as its own commit; mixed words generalized to any pair of enabled scripts.
 - Layout script = majority script of the unmodified keys. Characterized before any change by a throwaway program over every installed layout: macOS 268 keylayouts, one Latin/Cyrillic flip (Ilya Birman's English typography layout: Cyrillic on Option only, was Cyrillic, now Latin); Windows 218 KLIDs, none. Scripts missing from the first table (Adlam, Rohingya, Mandaic, Baybayin, Meetei Mayek, Osage, Pahawh Hmong, Rejang, Ol Chiki, Wancho) were added; seven ancient-script Windows layouts (`000b0c00` and the like) stay `Zyyy`.

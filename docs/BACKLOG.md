@@ -31,10 +31,16 @@ The engine takes every character for one keystroke, so a letter typed through a 
 - Back from Greek, "καλημέρα" gives `kalhm⁄ra` instead of `kalhm;era`: "έ" is found on its Option key.
 - Typed on its own layout, "habitación" is held as `habitaci´on`, one character longer than on screen, so by the code the hotkey would erase one character too many (not tried in the app); on Greek the word is cut to "ερα".
 
+**Design:** each character carries a list of keystrokes instead of one: `h` → [H], `ó` → [´, O].
+- The list belongs to the character, not to the word: `Core/` slices words by character (trailing punctuation, the half typed before a layout switch), and the erase counts characters on screen ("habitación" is 11 keystrokes, 10 characters).
+- Conversion has two stages: flatten the characters into one keystroke sequence, then compose the target layout's characters from it. The character count may change: `ó` → [´, O] → "эщ" toward Russian, and "эщ" → [´, O] → `ó` back.
+- Selected text has no recorded keys, so the layout tables hold sequences too: character → keystrokes, and (dead key, base key) → character.
+- Thai: a mark that joins the Character before it now drops that Character's key, and it converts by the reverse map; with a list both keys can stay, which probably removes the special case (the Thai tests decide).
+
 **Steps:**
 1. Windows first, the riskiest part: find how to sample (dead key, base key) → letter. `WinLayout.build` skips dead keys (`ToUnicodeEx` < 0), and its no-state-change flag may rule out a second call that composes; the fallback is to compose the returned accent with the base letter through Unicode. macOS is checked: `UCKeyTranslate` without the no-dead-keys option returns the state, and the next key composes (mask the state with `0xFFFF`, the high half is not zero afterwards).
-2. `Core/Engine.swift`: `layoutTables` also takes the pairs; `transliterate` turns text into keystrokes and composes the target's characters from them, in both directions. For a letter the dead-key pair wins over an Option key. An accent with no letter to join stays as typed.
-3. `AutoRun` in `Core/Auto.swift`: a list of keystrokes per character instead of one, and a pending dead key that joins the next letter; decide what Backspace, a layout switch and a word boundary do to it. This reopens the Thai decision (one key per Character, HISTORY "Thai layout: PR #5").
+2. `Core/Engine.swift`: `layoutTables` also takes the pairs; `transliterate` does the two stages above. For a letter the dead-key pair wins over an Option key. An accent with no letter to join stays as typed.
+3. `AutoRun` in `Core/Auto.swift`: the keystroke lists, and a pending dead key, which has no character yet and joins the next letter; decide what Backspace, a space, a layout switch and a word boundary do to it. This reopens the Thai decision (one key per Character, HISTORY "Thai layout: PR #5").
 4. Word material: a key that is a dead key on another enabled layout must not end the word (`;` in `kalhm;era`), while `word;` followed by a space stays punctuation.
 5. Tests in `Tests/ReLayoutCoreTests/` from the words above, both directions; e2e with a Spanish or Greek layout on both platforms, including text before the word that must survive the erase.
 

@@ -24,20 +24,24 @@ Today auto-correct fixes a word at its boundary and holds the keys typed meanwhi
 
 ## Wide trigram model set
 
-Generate trigram models for ~40–60 langs (all Cyrillic + common Latin from the Hermit Dave *FrequencyWords* corpus) and commit them to `Resources/trigram/`, so auto-mode works for far more language pairs than the current 8 (`de en es fr pl pt ru uk`).
+Generate trigram models for ~40–60 languages of any alphabetic script (Latin, Cyrillic, Greek, Hebrew, Armenian, Georgian, Arabic) from the Hermit Dave *FrequencyWords* corpus and commit them to `Resources/trigram/`, so auto-mode works for far more language pairs than the current 8 (`de en es fr pl pt ru uk`).
 
-**Why low-cost:** the lazy bundle loader (`macos/main.swift`) and the build copy step (`scripts/build.sh`, trigram `cp -R`) already handle any `Resources/trigram/<lang>.txt` — no Swift and no build-script change. The whole task is a generation script + committed model files + a docs note.
+**Why low-cost:** the engine compares scripts (`Core/Script.swift`), so a pair such as Georgian ↔ English needs a model file, not a new rule; both apps load `trigram/<lang>.txt` lazily per enabled language, and both build scripts copy the whole folder. The task is a generation script, the model files, the threshold check and a docs note.
 
 **Steps:**
-1. Write `scripts/trigram/build-all.sh`: a curated lang list + alias map (e.g. macOS `nb` → FrequencyWords corpus `no`), download corpora to the gitignored `scripts/trigram/corpora/` (prefer `<code>_50k.txt`, fall back to `_full.txt`), run the existing `gen.py` per lang → `Resources/trigram/<lang>.txt`, skip-and-warn on a missing corpus, print a summary. Reuse `gen.py` as-is.
-2. Run it; sanity-check output format vs `ru.txt` (`# …` comment, `floor <n>`, sorted `trigram <logprob>` lines).
-3. `swift test` (engine unchanged — guards against accidental edits) + `./scripts/build.sh`; confirm the `.app` bundles the full `Contents/Resources/trigram/` set.
-4. Update README's Auto-correct section: wide set, regenerated via `build-all.sh`.
+1. Pilot with one new script, Georgian (corpus `ka_50k.txt`; no dead keys on the macOS layout, left to right, words split by spaces): build `ka.txt` with `gen.py`, add the Georgian key rows and a held-out word list to `calibrate.py` (its layouts are hardcoded: ru, uk, de, fr, es), and see whether the shared thresholds hold for ka ↔ en. Add an engine test for the pair. Go wide only if they do; otherwise per-script thresholds come first.
+2. Write `scripts/trigram/build-all.sh`: a curated language list + alias map (e.g. macOS `nb` → FrequencyWords corpus `no`), download corpora to the gitignored `scripts/trigram/corpora/` (prefer `<code>_50k.txt`, fall back to `_full.txt`), run `gen.py` per language → `Resources/trigram/<lang>.txt`, skip-and-warn on a missing corpus, print a summary. Leave the shipped 8 as they are: `uk` is built from a filtered list (`Resources/trigram/NOTICE`).
+3. Run it; sanity-check output format vs `ru.txt` (`# …` comment, `floor <n>`, sorted `trigram <logprob>` lines).
+4. `swift test` + `./scripts/build.sh`; confirm the `.app` bundles the full `Contents/Resources/trigram/` set.
+5. Update the language list in README's Auto-correct section and `NOTICE`.
 
 **Caveats:**
-- Auto-mode is **cross-script only** by default (same-script ru↔uk is an experimental opt-in, `autoSameScript`) — Latin↔Latin pairs never auto-fire. Wide Latin set serves as cross-script targets + source-language junk models, not Latin↔Latin correction.
-- Thresholds `autoGarbage`/`autoMargin` (`Core/Auto.swift`) and `calibrate.py` are tuned for ru/uk↔en only; new pairs reuse them un-recalibrated. Acceptable (cross-script detection is robust); a future task could extend `calibrate.py`.
-- Repo + `.app` grow ~9 MB.
+- Auto-mode is **cross-script only** by default (same-script ru ↔ uk is an experimental opt-in, `autoSameScript`): Latin ↔ Latin pairs never auto-fire. Latin models serve as cross-script targets and as the check that a word is junk in its own language.
+- The thresholds in `Core/Auto.swift` (`autoGarbage`, `autoMargin`, `autoPlausible`, `autoPunctPlausible`) are tuned for ru/uk ↔ en only; scripts with short words or no vowels (Hebrew, Arabic) are the likeliest to miss them.
+- Out of scope: scripts that write vowels or tones as combining marks (Devanagari and other Indic scripts, Thai). `gen.py` keeps only words made of letters (category `L`), so it would drop most of their words; Thai also has no spaces between words, so there is no word boundary to fix at.
+- Greek needs engine work first: its accent is a dead key and nearly every word has one. Windows skips dead keys when it samples a layout and macOS samples them as a standalone accent, so no key maps to "έ". The same holds for any letter a Latin layout types through a dead key.
+- Right-to-left text (Hebrew, Arabic) has never been tried with the erase-and-type fix.
+- Size: 8 models take 916 KB, so 40–60 take about 5–7 MB in the repo and the app. At that size a compact binary model format is worth weighing.
 
 ## Windows: check the typed word against the field before erasing it
 

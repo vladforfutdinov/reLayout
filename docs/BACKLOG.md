@@ -22,6 +22,22 @@ Today auto-correct fixes a word at its boundary and holds the keys typed meanwhi
 
 **Steps:** collect a week of timings; count boundaries where keys were held (`hold` lines) and how long; decide; if it goes ahead, the pause detection and per-word re-decision belong in the engine (`AutoRun` in `Core/Auto.swift`) so both platforms share them.
 
+## Dead keys: letters typed with two keystrokes
+
+The engine takes every character for one keystroke, so a letter typed through a dead key ("ó" is ´ then o) converts wrong. It breaks languages that already ship a model (es, pt, fr) and blocks Greek, where nearly every word has an accent.
+
+**Why:** measured 2026-12-15 with `Core/` over the macOS layouts (Russian or ABC to the target). Words without a dead key (`trabajo`, `für`) convert and auto-correct fine.
+- The hotkey gives `habitaci´on`, `n~ao`, `m^eme`, "καλημ΄ερα"; auto-correct fixes none of the accented es/pt/fr words tried.
+- Back from Greek, "καλημέρα" gives `kalhm⁄ra` instead of `kalhm;era`: "έ" is found on its Option key.
+- Typed on its own layout, "habitación" is held as `habitaci´on`, one character longer than on screen, so by the code the hotkey would erase one character too many (not tried in the app); on Greek the word is cut to "ερα".
+
+**Steps:**
+1. Windows first, the riskiest part: find how to sample (dead key, base key) → letter. `WinLayout.build` skips dead keys (`ToUnicodeEx` < 0), and its no-state-change flag may rule out a second call that composes; the fallback is to compose the returned accent with the base letter through Unicode. macOS is checked: `UCKeyTranslate` without the no-dead-keys option returns the state, and the next key composes (mask the state with `0xFFFF`, the high half is not zero afterwards).
+2. `Core/Engine.swift`: `layoutTables` also takes the pairs; `transliterate` turns text into keystrokes and composes the target's characters from them, in both directions. For a letter the dead-key pair wins over an Option key. An accent with no letter to join stays as typed.
+3. `AutoRun` in `Core/Auto.swift`: a list of keystrokes per character instead of one, and a pending dead key that joins the next letter; decide what Backspace, a layout switch and a word boundary do to it. This reopens the Thai decision (one key per Character, HISTORY "Thai layout: PR #5").
+4. Word material: a key that is a dead key on another enabled layout must not end the word (`;` in `kalhm;era`), while `word;` followed by a space stays punctuation.
+5. Tests in `Tests/ReLayoutCoreTests/` from the words above, both directions; e2e with a Spanish or Greek layout on both platforms, including text before the word that must survive the erase.
+
 ## Wide trigram model set
 
 Generate trigram models for ~40–60 languages of any alphabetic script (Latin, Cyrillic, Greek, Hebrew, Armenian, Georgian, Arabic) from the Hermit Dave *FrequencyWords* corpus and commit them to `Resources/trigram/`, so auto-mode works for far more language pairs than the current 8 (`de en es fr pl pt ru uk`).
@@ -39,7 +55,7 @@ Generate trigram models for ~40–60 languages of any alphabetic script (Latin, 
 - Auto-mode is **cross-script only** by default (same-script ru ↔ uk is an experimental opt-in, `autoSameScript`): Latin ↔ Latin pairs never auto-fire. Latin models serve as cross-script targets and as the check that a word is junk in its own language.
 - The thresholds in `Core/Auto.swift` (`autoGarbage`, `autoMargin`, `autoPlausible`, `autoPunctPlausible`) are tuned for ru/uk ↔ en only; scripts with short words or no vowels (Hebrew, Arabic) are the likeliest to miss them.
 - Out of scope: scripts that write vowels or tones as combining marks (Devanagari and other Indic scripts, Thai). `gen.py` keeps only words made of letters (category `L`), so it would drop most of their words; Thai also has no spaces between words, so there is no word boundary to fix at.
-- Greek needs engine work first: its accent is a dead key and nearly every word has one, and the engine takes every character for one keystroke. On macOS `kalhm;era` converts to "καλημ΄ερα", and "έ" maps back to its Option key, not to `;e`; Windows skips dead keys when it samples a layout. Languages with a shipped model have the same gap on macOS: `habitación`, `não`, `même` typed on the Russian layout get no auto-correct, and the hotkey gives `habitaci´on`.
+- Greek waits for "Dead keys: letters typed with two keystrokes" above, and so does any language whose layout types common letters through a dead key.
 - Right-to-left text (Hebrew, Arabic) has never been tried with the erase-and-type fix.
 - Size: 8 models take 916 KB, so 40–60 take about 5–7 MB in the repo and the app. At that size a compact binary model format is worth weighing.
 

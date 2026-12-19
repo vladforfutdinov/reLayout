@@ -168,6 +168,30 @@ func requireFocus(_ h: Harness) {
     exit(3)
 }
 
+/// Titles in the app's menu-bar menu, read through accessibility.
+func appMenuTitles() -> [String] {
+    func attr(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
+        var v: CFTypeRef?
+        return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil
+    }
+    func children(_ e: AXUIElement) -> [AXUIElement] { attr(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+    guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.executableURL?.lastPathComponent == "ReLayout" }),
+          let bar = attr(AXUIElementCreateApplication(app.processIdentifier), "AXExtrasMenuBar") else { return [] }
+    return children(bar as! AXUIElement).flatMap(children).flatMap(children)
+        .compactMap { attr($0, kAXTitleAttribute) as? String }.filter { !$0.isEmpty }
+}
+
+func expectMenu(_ name: String, hint: Bool) {
+    var titles: [String] = []
+    for _ in 0..<100 {
+        titles = appMenuTitles()
+        if !titles.isEmpty, titles.contains(where: { $0.contains("Secure Input") }) == hint { print("PASS  \(name)"); return }
+        pause(50)
+    }
+    failures += 1
+    print("FAIL  \(name)\n      menu: \(titles)")
+}
+
 /// Fresh field: a click ends the app's word buffer and undo window, then the text
 /// is set (optionally selected) and the Latin layout made current.
 func reset(_ h: Harness, _ s: String = "", selectAll: Bool = false) {
@@ -483,7 +507,7 @@ func runScenarios(_ h: Harness) -> Int {
 
     // The auto-correct on/off hotkey is a tap of Right Control (set by e2e.sh): a tap
     // turns auto-correct off; a tap with a click in the middle is no tap.
-    func tapRightControl(clickInside: Bool = false) {
+    func tapRightControl(clickInside: Bool = false, keyInside: Bool = false) {
         for flags in [CGEventFlags.maskControl.union(rightControlDeviceBit), []] {
             let e = CGEvent(keyboardEventSource: source, virtualKey: kRightControl, keyDown: !flags.isEmpty)!
             e.type = .flagsChanged
@@ -491,6 +515,7 @@ func runScenarios(_ h: Harness) -> Int {
             e.post(tap: .cghidEventTap)
             pause(60)
             if clickInside, !flags.isEmpty { click(h) }
+            if keyInside, !flags.isEmpty { key(kDelete) }
         }
         pause(300)
     }
@@ -501,6 +526,39 @@ func runScenarios(_ h: Harness) -> Int {
     expect(h, "modifier tap: Right Control turns auto-correct off", milk.0 + " ", settle: 800)
     reset(h); tapRightControl(); type(milk.0 + " ")
     expect(h, "modifier tap: and on again", milk.1 + " ", offLatin: true)
+
+    // Secure Input hides the key inside the press from the app, but not the modifier.
+    reset(h); onMain { _ = EnableSecureEventInput() }; pause(200)
+    tapRightControl(keyInside: true); pause(700)   // a tap is decided 0.6 s after its release
+    onMain { _ = DisableSecureEventInput() }; pause(200)
+    type("ntktajy ")
+    expect(h, "modifier tap: a key inside it under Secure Input is no tap", "телефон ", offLatin: true)
+    reset(h); tapRightControl(); type("ntktajy ")
+    expect(h, "modifier tap: Right Control still works after Secure Input", "ntktajy ", settle: 800)
+
+    // The hotkey under Secure Input: a selection converts; a word typed before it does not.
+    reset(h, hello.0, selectAll: true); onMain { _ = EnableSecureEventInput() }; pause(200)
+    hotkey()
+    expect(h, "hotkey under Secure Input: selection is converted", hello.1, offLatin: true)
+    onMain { _ = DisableSecureEventInput() }; pause(200)
+    reset(h); type("yjxm"); onMain { _ = EnableSecureEventInput() }; pause(200)
+    type(" abc"); pause(700); hotkey()
+    expect(h, "hotkey under Secure Input: a word typed before it stays", "yjxm abc", settle: 1500)
+
+    // An app left without letting go of Secure Input is named in the menu until it does.
+    expectMenu("Secure Input hint: none while its holder is in front", hint: false)
+    _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/open"), arguments: ["-a", "Finder"])
+    for _ in 0..<60 where onMain({ NSApp.isActive }) { pause(50) }
+    if onMain({ NSApp.isActive }) { failures += 1; print("FAIL  Secure Input hint: Finder did not come to the front") }
+    pause(300)
+    let holder = (CGSessionCopyCurrentDictionary() as? [String: Any])?["kCGSSessionSecureInputPID"] as? pid_t
+    if holder == getpid() {
+        expectMenu("Secure Input hint: shown once the holder is left", hint: true)
+    } else {
+        print("SKIP  Secure Input hint: this macOS names the app in front as the holder")
+    }
+    onMain { _ = DisableSecureEventInput() }
+    expectMenu("Secure Input hint: gone when the mode ends", hint: false)
 
     print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
     return failures

@@ -1,5 +1,7 @@
 "menu.settings" = "Settings…";
 "menu.quit" = "Quit reLayout";
+"menu.secureInput" = "Paused: Secure Input is on (probably %@)";
+"menu.secureInput.hint" = "Click outside the password field there";
 
 "alert.needLayouts.title" = "reLayout: need at least 2 keyboard layouts";
 "alert.needLayouts.body" = "Add a second input source in System Settings ▸ Keyboard ▸ Input Sources.";

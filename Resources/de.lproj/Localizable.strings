@@ -1,5 +1,7 @@
 "menu.settings" = "Einstellungen…";
 "menu.quit" = "reLayout beenden";
+"menu.secureInput" = "Pausiert: Secure Input ist aktiv (vermutlich %@)";
+"menu.secureInput.hint" = "Dort außerhalb des Passwortfelds klicken";
 
 "alert.needLayouts.title" = "reLayout: mindestens 2 Tastaturbelegungen erforderlich";
 "alert.needLayouts.body" = "Fügen Sie unter Systemeinstellungen ▸ Tastatur ▸ Eingabequellen eine zweite Eingabequelle hinzu.";

@@ -1,5 +1,7 @@
 "menu.settings" = "Налады…";
 "menu.quit" = "Выйсці з reLayout";
+"menu.secureInput" = "Паўза: уключаны Secure Input (падобна, %@)";
+"menu.secureInput.hint" = "Пстрыкніце там па-за полем пароля";
 
 "alert.needLayouts.title" = "reLayout: патрэбна не менш за 2 раскладкі клавіятуры";
 "alert.needLayouts.body" = "Дадайце другую крыніцу ўводу ў Сістэмных наладах ▸ Клавіятура ▸ Крыніцы ўводу.";

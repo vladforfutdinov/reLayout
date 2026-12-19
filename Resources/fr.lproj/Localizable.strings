@@ -1,5 +1,7 @@
 "menu.settings" = "Réglages…";
 "menu.quit" = "Quitter reLayout";
+"menu.secureInput" = "En pause : Secure Input est actif (probablement %@)";
+"menu.secureInput.hint" = "Cliquez là-bas en dehors du champ de mot de passe";
 
 "alert.needLayouts.title" = "reLayout : au moins 2 dispositions de clavier requises";
 "alert.needLayouts.body" = "Ajoutez une seconde source de saisie dans Réglages Système ▸ Clavier ▸ Sources de saisie.";

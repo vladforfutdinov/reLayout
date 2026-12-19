@@ -1,5 +1,7 @@
 "menu.settings" = "設定…";
 "menu.quit" = "reLayout を終了";
+"menu.secureInput" = "一時停止中：Secure Input が有効です（おそらく %@）";
+"menu.secureInput.hint" = "そのアプリでパスワード欄の外をクリックしてください";
 
 "alert.needLayouts.title" = "reLayout：キーボードレイアウトが2つ以上必要です";
 "alert.needLayouts.body" = "「システム設定 ▸ キーボード ▸ 入力ソース」で2つ目の入力ソースを追加してください。";

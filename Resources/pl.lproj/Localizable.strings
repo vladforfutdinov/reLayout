@@ -1,5 +1,7 @@
 "menu.settings" = "Ustawienia…";
 "menu.quit" = "Zakończ reLayout";
+"menu.secureInput" = "Wstrzymano: włączony Secure Input (prawdopodobnie %@)";
+"menu.secureInput.hint" = "Kliknij tam poza polem hasła";
 
 "alert.needLayouts.title" = "reLayout: wymagane są co najmniej 2 układy klawiatury";
 "alert.needLayouts.body" = "Dodaj drugie źródło wprowadzania w Ustawieniach systemowych ▸ Klawiatura ▸ Źródła wprowadzania.";

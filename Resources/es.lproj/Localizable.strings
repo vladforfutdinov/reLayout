@@ -1,5 +1,7 @@
 "menu.settings" = "Ajustes…";
 "menu.quit" = "Salir de reLayout";
+"menu.secureInput" = "En pausa: Secure Input está activo (probablemente %@)";
+"menu.secureInput.hint" = "Haz clic allí fuera del campo de contraseña";
 
 "alert.needLayouts.title" = "reLayout: se necesitan al menos 2 distribuciones de teclado";
 "alert.needLayouts.body" = "Añade una segunda fuente de entrada en Ajustes del Sistema ▸ Teclado ▸ Fuentes de entrada.";

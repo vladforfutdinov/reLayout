@@ -1,5 +1,7 @@
 "menu.settings" = "설정…";
 "menu.quit" = "reLayout 종료";
+"menu.secureInput" = "일시 중지됨: Secure Input이 켜져 있음(%@ 추정)";
+"menu.secureInput.hint" = "해당 앱에서 암호 필드 바깥을 클릭하세요";
 
 "alert.needLayouts.title" = "reLayout: 키보드 레이아웃이 2개 이상 필요합니다";
 "alert.needLayouts.body" = "시스템 설정 ▸ 키보드 ▸ 입력 소스에서 두 번째 입력 소스를 추가하세요.";

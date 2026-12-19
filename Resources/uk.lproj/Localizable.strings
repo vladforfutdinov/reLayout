@@ -1,5 +1,7 @@
 "menu.settings" = "Параметри…";
 "menu.quit" = "Завершити reLayout";
+"menu.secureInput" = "Пауза: увімкнено Secure Input (схоже, %@)";
+"menu.secureInput.hint" = "Клацніть там поза полем пароля";
 
 "alert.needLayouts.title" = "reLayout: потрібно щонайменше 2 розкладки клавіатури";
 "alert.needLayouts.body" = "Додайте друге джерело введення в Системних параметрах ▸ Клавіатура ▸ Джерела введення.";

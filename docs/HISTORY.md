@@ -4,6 +4,16 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.3 — a key typed with Option under Secure Input is no tap of Option (macOS)
+
+- Report: at some point typing "ы" (Option+S on Ukrainian-PC) in the Claude app began to fire the hotkey, a tap of left Option. Vivaldi, in the background, was holding macOS Secure Input (`kCGSSessionSecureInputPID` in `ioreg`). The mode is system-wide and hides `keyDown` from event taps, but not `flagsChanged`, so Option+S reached the app as Option down, Option up.
+- Vivaldi 8.3.4191.64 is the one at fault: it keeps the mode on when the user leaves it with the caret in a password field, also with reLayout and Bitwarden quit; Firefox, Chrome and Safari let go on the switch (owner's check), so it is Vivaldi's own, not Chromium's. The holder macOS reports is not proof by itself: a separate process holding the mode was reported as the app in front (Claude, which had also started it).
+- Reproduced in the macOS VM by a probe with a second process holding Secure Input: the tap gets two `flagsChanged` and no `keyDown`. What does count the hidden key is `CGEventSource.counterForEventType(.hidSystemState, .keyDown)`, refreshed every 0.5 s (measured on the owner's keyboard; 0–423 ms late in the VM). So under Secure Input a modifier tap waits 0.6 s and fires only if the counter has not moved since the press.
+- Under Secure Input the hotkey converts only a selection: the typed word and the press-again record come from keys the app no longer sees. Before the fix the e2e turned "yjxm abc" into "yjxmночь".
+- Rejected: reading the counter at the modifier's release (too early, the e2e stayed red). No modifier taps at all under Secure Input: Vivaldi can keep the mode on after a visit to a password field, and the hotkey was dead in every app until it let go.
+- Rejected: polling `CGEventSource.keyState` while the modifier is held. It saw the hidden key 20 times of 20 with the VM's synthetic events and not once on a real keyboard (3 presses with keys typed inside); and a Tab released after the mode went on stayed "down", which cancelled every tap. The e2e cannot catch this: synthetic keys do reach `keyState`.
+- The app says so: while Secure Input is held by an app that is no longer in front, the menu-bar icon is dimmed and the menu names the probable holder and what to do. Letting go for the other app is not possible: `DisableSecureEventInput` from a process that did not enable the mode returns -50 and changes nothing. The hint needs macOS to keep reporting the holder after the switch: 27.2.1 does for Vivaldi, 26.7.3 (the VM) reports whichever app is in front, so no hint there. The menu and the icon were checked in the VM with a one-off build without that condition.
+
 ## After v1.4.3 — layouts carry a Script, the engine works over any set of scripts (merged `a9d5946`)
 
 - `LayoutMaps.isCyrillic` replaced by `script: Script` (ISO 15924, `Core/Script.swift`); every rule compares scripts. Two commits: a pure refactor (layouts carry the script, `isCyrillic` derived from it) and the behavior change for third scripts. Owner's answers to the design: open struct, not enum; behavior change as its own commit; mixed words generalized to any pair of enabled scripts.

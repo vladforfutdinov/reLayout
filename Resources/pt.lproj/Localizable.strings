@@ -1,5 +1,7 @@
 "menu.settings" = "Definições…";
 "menu.quit" = "Encerrar reLayout";
+"menu.secureInput" = "Em pausa: o Secure Input está ativo (provavelmente %@)";
+"menu.secureInput.hint" = "Clique ali fora do campo de senha";
 
 "alert.needLayouts.title" = "reLayout: são necessárias pelo menos 2 disposições de teclado";
 "alert.needLayouts.body" = "Adicione uma segunda fonte de entrada em Definições do Sistema ▸ Teclado ▸ Fontes de entrada.";

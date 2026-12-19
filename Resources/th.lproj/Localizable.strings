@@ -1,5 +1,7 @@
 "menu.settings" = "การตั้งค่า…";
 "menu.quit" = "ออกจาก reLayout";
+"menu.secureInput" = "หยุดชั่วคราว: Secure Input เปิดอยู่ (น่าจะเป็น %@)";
+"menu.secureInput.hint" = "คลิกนอกช่องรหัสผ่านในแอปนั้น";
 
 "alert.needLayouts.title" = "reLayout: ต้องมีเลย์เอาต์แป้นพิมพ์อย่างน้อย 2 แบบ";
 "alert.needLayouts.body" = "เพิ่มแหล่งป้อนข้อมูลที่สองใน การตั้งค่าระบบ ▸ แป้นพิมพ์ ▸ แหล่งป้อนข้อมูล";

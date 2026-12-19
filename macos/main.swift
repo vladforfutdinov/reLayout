@@ -762,6 +762,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // count toward a multi-tap hotkey (`taps`; press-again counts a whole sequence once).
     private var modifierTaps: [HotkeySlot: ModifierTap<UInt16>] = [:]
     private var tapSequences: [HotkeySlot: TapSequence] = [:]
+    private var modifiersHeld = false
+    private var keyDownsAtPress: UInt32 = 0   // `hardwareKeyDowns` when the first modifier went down
 
     // settings
     private var settingsWindow: NSWindow?
@@ -840,8 +842,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             if let app, let bid = app.bundleIdentifier, bid != Bundle.main.bundleIdentifier {
                 self?.lastActiveBundleID = bid
             }
+            self?.scheduleSecureInputCheck(after: 0.5)   // an app that behaves lets go as it is left
         }
         setupMenu()
+        checkSecureInput()
         // mirror the system input-source indicator in the menu bar
         let dnc = DistributedNotificationCenter.default()
         dnc.addObserver(self, selector: #selector(inputSourceChanged),
@@ -894,6 +898,28 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         button.imagePosition = .imageOnly
         button.title = ""
         button.setAccessibilityLabel("reLayout")
+        button.appearsDisabled = secureInputHolder != nil
+        button.toolTip = secureInputHolder.map { String(format: L("menu.secureInput"), $0) }
+    }
+
+    // The app said to hold Secure Input while another one is in front: it was left
+    // without letting go (Vivaldi, from a password field), and only it can let go.
+    private var secureInputHolder: String?
+
+    private func scheduleSecureInputCheck(after delay: TimeInterval) {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(checkSecureInput), object: nil)
+        perform(#selector(checkSecureInput), with: nil, afterDelay: delay)
+    }
+
+    @objc private func checkSecureInput() {
+        var holder: String?
+        if IsSecureEventInputEnabled(),
+           let pid = (CGSessionCopyCurrentDictionary() as? [String: Any])?["kCGSSessionSecureInputPID"] as? pid_t,
+           pid != NSWorkspace.shared.frontmostApplication?.processIdentifier {
+            holder = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "PID \(pid)"
+        }
+        if holder != secureInputHolder { secureInputHolder = holder; setupMenu(); updateStatusIcon() }
+        if holder != nil { scheduleSecureInputCheck(after: 2) }
     }
 
     // MARK: menu
@@ -904,6 +930,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             updateStatusIcon()
         }
         let menu = NSMenu()
+        if let holder = secureInputHolder {
+            menu.addItem(NSMenuItem(title: String(format: L("menu.secureInput"), holder), action: nil, keyEquivalent: ""))
+            menu.addItem(NSMenuItem(title: L("menu.secureInput.hint"), action: nil, keyEquivalent: ""))
+            menu.addItem(.separator())
+        }
 #if SPARKLE
         menu.addItem(NSMenuItem(title: L("menu.checkUpdates"), action: #selector(checkForUpdates), keyEquivalent: ""))
 #endif
@@ -978,6 +1009,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // hotkey has been activated `taps` times (engine `TapSequence`; 1 = at once).
     private func hotkeyActivated(_ slot: HotkeySlot) {
         guard let hk = definition(slot) else { return }
+        if IsSecureEventInputEnabled() { forgetTyped() }
         let target = autoRun.hotkeyTarget
         let typed = (text: target.text, spaces: target.spaces, strokes: autoRun.hotkeyStrokes)
         guard tapSequences[slot, default: TapSequence()].activate(at: ProcessInfo.processInfo.systemUptime,
@@ -1115,14 +1147,35 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // fires on a clean release.
     fileprivate func handleTapFlags(_ cur: Set<UInt16>) {
         let now = ProcessInfo.processInfo.systemUptime
+        if !modifiersHeld { keyDownsAtPress = Self.hardwareKeyDowns() }
+        modifiersHeld = !cur.isEmpty
         for slot in HotkeySlot.allCases {
             guard let hk = definition(slot), hk.mode == .modTap else { continue }
             let chord = Set(hk.chord.map(canonicalMod))   // normalize L/R to match cur
             if modifierTaps[slot, default: ModifierTap()].changed(held: cur, chord: chord, at: now) {
-                hotkeyActivated(slot)
+                if IsSecureEventInputEnabled() { activateUnlessKeyHidden(slot) } else { hotkeyActivated(slot) }
             }
         }
     }
+
+    private static func hardwareKeyDowns() -> UInt32 {
+        CGEventSource.counterForEventType(.hidSystemState, eventType: .keyDown)
+    }
+
+    // Secure Input, held by any app even in the background, hides keyDown from the tap
+    // but not flagsChanged: Option+S would look like a tap of Option. The system's key
+    // counter does include the hidden key, but is refreshed only every 0.5 s.
+    private func activateUnlessKeyHidden(_ slot: HotkeySlot) {
+        let before = keyDownsAtPress
+        forgetTyped()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            if Self.hardwareKeyDowns() == before { self.hotkeyActivated(slot) }
+        }
+    }
+
+    // Typing is hidden under Secure Input: the typed word and the conversion to undo
+    // may no longer be at the caret. Only a selection is safe to convert.
+    private func forgetTyped() { autoRun.reset(); endUndoWindow() }
 
     // MARK: hotkey persistence
 

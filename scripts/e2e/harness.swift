@@ -550,13 +550,7 @@ func runScenarios(_ h: Harness) -> Int {
     _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/open"), arguments: ["-a", "Finder"])
     for _ in 0..<60 where onMain({ NSApp.isActive }) { pause(50) }
     if onMain({ NSApp.isActive }) { failures += 1; print("FAIL  Secure Input hint: Finder did not come to the front") }
-    pause(300)
-    let holder = (CGSessionCopyCurrentDictionary() as? [String: Any])?["kCGSSessionSecureInputPID"] as? pid_t
-    if holder == getpid() {
-        expectMenu("Secure Input hint: shown once the holder is left", hint: true)
-    } else {
-        print("SKIP  Secure Input hint: this macOS names the app in front as the holder")
-    }
+    expectMenu("Secure Input hint: shown once the holder is left", hint: true)
     onMain { _ = DisableSecureEventInput() }
     expectMenu("Secure Input hint: gone when the mode ends", hint: false)
 

@@ -48,7 +48,7 @@ How it decides: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - **Your text never leaves the machine and is never written to disk.** No analytics, telemetry, or account. The only network call is the update check: [Sparkle](https://sparkle-project.org) on macOS (can be turned off), a look at the latest GitHub release on Windows (nothing is downloaded).
 - **The clipboard is left untouched** when Accessibility can read the selection.
-- **Password fields are skipped.** While macOS Secure Input is on (a password field or a terminal's Secure Keyboard Entry), the system hides your typing from reLayout: auto-correct does nothing, and the hotkey converts only selected text. The mode covers every app, even when the one that turned it on is in the background; on macOS 27 the menu-bar icon then dims and the menu names the app that probably holds it.
+- **Password fields are skipped.** While macOS Secure Input is on (a password field or a terminal's Secure Keyboard Entry), the system hides your typing from reLayout: auto-correct does nothing, and the hotkey converts only selected text. The mode covers every app, even when the one that turned it on is in the background; the menu-bar icon then dims and the menu names the app that probably holds it.
 - Only settings and auto-correct's learned words are stored (Settings → Learned words to view or reset).
 
 ## Limitations

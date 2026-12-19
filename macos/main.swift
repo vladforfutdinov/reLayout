@@ -911,10 +911,20 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         perform(#selector(checkSecureInput), with: nil, afterDelay: delay)
     }
 
+    // Read from the registry: CGSessionCopyCurrentDictionary has the same key but puts
+    // the app in front there, whoever holds the mode.
+    private static func secureInputPID() -> pid_t? {
+        let root = IORegistryGetRootEntry(kIOMainPortDefault)
+        defer { IOObjectRelease(root) }
+        let sessions = IORegistryEntryCreateCFProperty(root, "IOConsoleUsers" as CFString, nil, 0)?
+            .takeRetainedValue() as? [[String: Any]]
+        return sessions?.first { $0["kCGSSessionOnConsoleKey"] as? Bool == true }?["kCGSSessionSecureInputPID"] as? pid_t
+    }
+
     @objc private func checkSecureInput() {
         var holder: String?
         if IsSecureEventInputEnabled(),
-           let pid = (CGSessionCopyCurrentDictionary() as? [String: Any])?["kCGSSessionSecureInputPID"] as? pid_t,
+           let pid = Self.secureInputPID(),
            pid != NSWorkspace.shared.frontmostApplication?.processIdentifier {
             holder = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "PID \(pid)"
         }

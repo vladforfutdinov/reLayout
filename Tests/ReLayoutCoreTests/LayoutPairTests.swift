@@ -379,6 +379,7 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertEqual(decided("200шеуьы"), "200items")
         XCTAssertNil(decided("еуые2"))          // test2, not testé
         XCTAssertNil(decided("2мг"))
+        XCTAssertNil(decided("2ше"))            // "it" alone waits for a neighbour, so "2it" does too
         XCTAssertEqual(decided("2сщду"), "école")
         XCTAssertEqual(decided("в2о0"), "déjà")
         XCTAssertEqual(decided("шеуьы"), "items")

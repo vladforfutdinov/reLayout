@@ -34,9 +34,8 @@ public func autoDecision<L: AutoLayout>(_ w: String, strokes: [KeyStroke?] = [],
     func score(_ d: (target: L, out: String, ambiguous: Bool, repaired: Bool)) -> Float {
         d.target.languageCode.flatMap(model)?.score(d.out) ?? -.infinity
     }
-    // No French word starts with two of é è ç à: "20" before a word is a number.
     let margin = tail > 0 ? autoNumberAfterMargin : autoNumberBeforeMargin
-    if let whole, head.count < 2, score(whole) > score(plain) + margin { return whole }
+    if let whole, score(whole) > score(plain) + margin { return whole }
     // A word with a number after it was never corrected: which of the two is wrong is not known.
     return tail > 0 ? nil : (plain.target, head + plain.out, plain.ambiguous, plain.repaired)
 }

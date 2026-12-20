@@ -1037,7 +1037,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         guard let hk = definition(slot) else { return }
         if IsSecureEventInputEnabled() { forgetTyped() }
         let target = autoRun.hotkeyTarget
-        let typed = (text: target.text, spaces: target.spaces, strokes: autoRun.hotkeyStrokes)
+        // While a conversion is being typed the word is its, not this press's: if there is nothing
+        // to undo by then (a click), the word is no longer at the caret.
+        let typed = autoPending > 0 ? (text: "", spaces: 0, strokes: [])
+            : (text: target.text, spaces: target.spaces, strokes: autoRun.hotkeyStrokes)
         guard tapSequences[slot, default: TapSequence()].activate(at: ProcessInfo.processInfo.systemUptime,
                                                                   taps: hk.taps) else { return }
         switch slot {
@@ -2450,7 +2453,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
                 + "same=\(type == .keyDown && tapCode == me.dbgLastCode) "
                 + "flags=\(String(event.flags.rawValue, radix: 16)) synth=\(synth) "
                 + "pid=\(event.getIntegerValueField(.eventSourceUnixProcessID))")
-            if type == .keyDown, !synth { me.dbgLastCode = tapCode }
+            if type == .keyDown, !synth {
+                me.dbgLastCode = tapCode
+                me.interruptTapCycles()   // the hotkey's tap does not see a key this one holds back
+            }
             // Our own combo hotkeys are not typing: they neither end the word run
             // (the retype hotkey converts it) nor reach the buffer.
             if type == .keyDown, !synth,

@@ -144,6 +144,7 @@ func testDeadKeysOfSystemLayouts() {
     eq(transliterate("habitación", from: es, to: ru), "рфишефсшэщт", "and back")
     eq(transliterate("тэфщ", from: ru, to: pt), "não", "Portuguese ã")
     eq(transliterate("жхужу", from: ru, to: fr), "même", "French ê")
+    check(mapsToOtherScript("2", cur: ru, enabled: [ru, fr]) && !mapsToOtherScript("2", cur: ru, enabled: [ru, es]), "2 is é on French alone")
     eq(transliterate("kalhm;era", from: us, to: el), "καλημέρα", "Greek έ")
     eq(transliterate("καλημέρα", from: el, to: us), "kalhm;era", "and back, not through its Option key")
     check(!us.deadKeys.isEmpty && us.deadKeys.allSatisfy { $0.mods == UInt32(optionKey) >> 8 }, "US has dead keys on Option only")

@@ -259,7 +259,11 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = fa
     // are kept, in memory only, and the next key after a "yes" drops them.
     // Replayed keys are checked by finishFix itself: the UI thread, busy replaying,
     // could not answer a queued question until the replay ends.
-    if run.word.isEmpty && run.trail.isEmpty, !replayed, let n = password.needed() { askPasswordField(n) }
+    if run.word.isEmpty && run.trail.isEmpty, !replayed {
+        if let n = password.needed() { askPasswordField(n) }
+        // A layout added while the app runs: its model is asked for now, to be there when the word ends.
+        if autoEnabled { for lang in WinLayout.installedList().compactMap(\.languageCode) { _ = trigram(lang) } }
+    }
     if password.dropsKeys { run.reset(); return false }
 
     // A modifier alone types nothing. Alt pressed with Ctrl already down reads as a
@@ -283,7 +287,11 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = fa
     case vkSpace:  text = " "
     default:       text = typed ?? character(vk, scan, cur)
     }
-    let event = run.feed(text, stroke: keyStroke(vk, shift: shift, altgr: altgr), layout: cur, mapsToLetter: { mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList()) })
+    let inNumber = run.inNumber   // read here: the closure runs while `run` is being changed
+    let event = run.feed(text, stroke: keyStroke(vk, shift: shift, altgr: altgr), layout: cur, mapsToLetter: {
+        // A numpad digit is a digit on every layout.
+        !(0x60...0x69).contains(Int(vk)) && mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList(), inNumber: inNumber)
+    })
     guard autoEnabled else { return false }   // the run still serves the hotkey
     switch event {
     case .none:

@@ -491,6 +491,9 @@ func runScenarios(_ h: Harness) -> Int {
     }
     hotkey()
     expect(h, "hotkey again: conversion is undone", hello.0, layout: latin)
+    // The second press comes while the first conversion is still being typed.
+    reset(h); type("ltym"); hotkey(); hotkey()
+    expect(h, "hotkey twice with no pause: conversion is undone", "ltym", layout: latin)
 
     reset(h); type(word.0 + " "); expect(h, "auto: fix before the undo", word.1 + " ")
     hotkey()

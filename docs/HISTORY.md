@@ -4,6 +4,21 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.5.0 — French letters on the digit row; two lost-input bugs
+
+- AZERTY types é è ç à on 2 7 9 0. The conversion itself already read "2сщду" as "école", but the typed word broke at the digit, so auto-correct fixed the rest alone ("2cole") and the hotkey did the same. A digit now joins the word when its key types a letter on an enabled Latin layout.
+- Measured through the real word run, French words from the system dictionary typed on Russian with French enabled, those with é è ç à: auto-correct 0 → 9222 of 10357, hotkey 0 → 10357 of 10357; words left half-converted 4271 → 0. Ordinary Russian and Ukrainian words: changed exactly as before (159 of 57633, 129 of 51732). Numbers with an ending or unit (5650 Russian, 4294 Ukrainian): none changed.
+- The first version turned "2мг" into "évu": a word that starts with such a digit needs three letters. "élu", "ému" are not auto-corrected for that; the hotkey converts them.
+- Review caught what French next to English does: "еуые2" (test2) became "testé", and "200шеуьы" (200items) was no longer fixed. `autoDecision` now reads such a word both ways, with the edge digits as letters and as a number, and takes the French one only by a margin, measured apart for a digit before (−0.25: "école", not "2cole") and after the word (+0.25: "test2" stays). With ru + en + fr: 8790 of 10357 fixed; English made French in 1.2% of made-up words with one digit glued in front and 0.4% behind, none with two digits in front.
+- Second review round: the 2 of "32" is no é (a digit after one that is no letter belongs to its number, `AutoRun.inNumber`); an undone "200items" stays undone; no typo repair on these words (it dropped the digit); a two-letter word with a digit ("co2") is left alone when English is enabled.
+- Third round: the repair's own edit (a doubled letter dropped) still lost a digit ("22дшеу" → "élite"); a word taught by hand ("clé") was held back by the two-letter rule; a Backspace or a point inside a number ended it ("1.2").
+- Checks: `swift test` 228, `run-tests.sh` 55, every new rule broken once and caught. One old assertion was inverted on purpose: "2" next to a French layout is now part of a word. e2e, both VMs, three full runs, the last on the final code; all green but one Windows scenario once ("Shift never released", which also failed on v1.5.0): macOS plain 50 (with the quick second press), Spanish 18, Thai 22; Windows plain 45 twice a run, Spanish 17 (first word on a new layout), Thai 22. The French digit row itself has no e2e pass.
+- Not auto-corrected: "été" (2е2) and "là" (д0), one letter among digits; the hotkey converts them.
+- Left: a digit glued to a Russian word may read as French ("где2" → "ulté"), 14 of 38424 made-up cases, against 21 before in other cases of the same list.
+- macOS: a second hotkey press during the first conversion was lost, because the conversion's own Backspaces counted as a key pressed inside the Shift tap. Marked events are ignored there; a key of the user's own cancels the tap also when the app holds it back during a fix, and a press made during a conversion does not take the word being converted.
+- Windows: a numpad digit is never part of a word (its key is not in the sampled tables, so "20" would have read as "éà").
+- Windows: the trigram model of a layout added while the app runs is asked for when a word starts, so the first word is corrected too; the e2e Spanish pass no longer types a throwaway word first.
+
 ## After v1.5.0 — letters typed with a dead key (ó, ñ, ê, έ)
 
 - ó is ´ then o. The engine took every character for one key, so "habitación" came out as `habitaci´on`, auto-correct fixed no such word, and on its own layout the run held one character more than the screen. Both directions work now, for the hotkey and auto-correct.

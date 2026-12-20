@@ -312,8 +312,107 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertFalse(mapsToOtherScript("-", cur: abc, enabled: [abc, russianMac]))
         XCTAssertFalse(mapsToOtherScript("9", cur: abc, enabled: [abc, russianMac]))
         XCTAssertFalse(mapsToOtherScript(".", cur: russianPC, enabled: [russianPC, german]))   // German "-"
-        XCTAssertFalse(mapsToOtherScript("2", cur: russianPC, enabled: [russianPC, french]))   // AZERTY é
+        XCTAssertTrue(mapsToOtherScript("2", cur: russianPC, enabled: [russianPC, french]))    // AZERTY é
+        XCTAssertFalse(mapsToOtherScript("3", cur: russianPC, enabled: [russianPC, french]))   // AZERTY "
+        XCTAssertFalse(mapsToOtherScript("2", cur: russianPC, enabled: [russianPC, german]))
+        XCTAssertFalse(mapsToOtherScript("2", cur: abc, enabled: [abc, french]))               // same script
         XCTAssertFalse(mapsToOtherScript("\\", cur: russianPC, enabled: [russianPC, ukrainianPC]))   // ʼ: same script
+    }
+
+    /// Types `text` on the Russian layout with French enabled, as the platforms feed it.
+    private func typedWithFrench(_ text: String) -> (run: AutoRun, last: AutoRun.Event) {
+        var run = AutoRun(), last = AutoRun.Event.none
+        for c in text.map(String.init) {
+            let inNumber = run.inNumber
+            last = run.feed(c, stroke: russianPC.charToStroke[c], mapsToLetter: {
+                mapsToOtherScript($0, cur: russianPC, enabled: [russianPC, french], inNumber: inNumber) })
+        }
+        return (run, last)
+    }
+
+    // French é è ç à are the 2 7 9 0 keys of AZERTY.
+    func testFrenchWordTypedOverTheDigitRowIsOneWord() {
+        for (typed, word) in [("2сщду", "école"), ("в2о0", "déjà"), ("акйт9йшы", "français")] {
+            let run = typedWithFrench(typed).run
+            XCTAssertEqual(run.hotkeyTarget.text, typed)
+            XCTAssertEqual(planRetype(typed, enabled: [russianPC, french], curIdx: 0, model: { _ in nil },
+                                      strokes: run.hotkeyStrokes)?.out, word)
+            XCTAssertEqual(typedWithFrench(typed + " ").last, .boundary(word: typed, trail: ""))
+            XCTAssertNotNil(autoWordCore(typed, src: russianPC, dst: french), typed)
+        }
+    }
+
+    // "32" is a number to its last digit: "32сщкуы" is "32cores", not "3écores".
+    func testADigitInsideANumberIsNoLetter() {
+        for typed in ["32сщкуы", "12сщкуы", "812сщкуы"] {
+            XCTAssertEqual(typedWithFrench(typed).run.hotkeyTarget.text, "сщкуы", typed)
+        }
+        var run = typedWithFrench("3").run
+        XCTAssertTrue(run.inNumber)
+        run.backspace(wide: false)
+        XCTAssertFalse(run.inNumber)
+        run = typedWithFrench("3").run
+        run.reset()   // a click
+        XCTAssertFalse(run.inNumber)
+        XCTAssertFalse(typedWithFrench("3 ").run.inNumber)
+        run = typedWithFrench("32").run   // only the 2 is deleted
+        run.backspace(wide: false)
+        XCTAssertTrue(run.inNumber)
+        XCTAssertTrue(typedWithFrench("1.").run.inNumber)
+        XCTAssertFalse(typedWithFrench(".").run.inNumber)
+    }
+
+    func testNumbersStayNumbersNextToFrench() {
+        for w in ["2мг", "20", "2020", "7я", "90х", "2го"] { XCTAssertNil(autoWordCore(w, src: russianPC, dst: french), w) }
+        XCTAssertNil(planRetype("2020", enabled: [russianPC, french], curIdx: 0, model: { _ in nil }))
+    }
+
+    // "20" after a fixed word does not ride along with the next fix as "éà".
+    func testANumberBreaksTheShortWordChain() {
+        var run = AutoRun(), edits = EditLearning<Table>(), learned = LearnedWords(), chain: Table?
+        func word(_ w: String, fixed: Bool) -> Bool {
+            for c in (w + " ").map(String.init) {
+                _ = run.feed(c, stroke: russianPC.charToStroke[c], mapsToLetter: { mapsToOtherScript($0, cur: russianPC, enabled: [russianPC, french]) })
+            }
+            _ = evaluateBoundary(word: w, trail: "", cur: russianPC, enabled: [russianPC, french], run: &run, edits: &edits,
+                                 learned: &learned, chainTarget: &chain, excluded: { false }) { w, keys, _ in
+                fixed ? (french, transliterate(w, from: russianPC, to: french, strokes: keys), false, false) : nil }
+            return run.previous != nil
+        }
+        XCTAssertTrue(word("ифтыщку", fixed: true))
+        XCTAssertFalse(word("20", fixed: false))
+        for number in ["2-0", "2г"] {
+            XCTAssertTrue(word("ифтыщку", fixed: true))
+            XCTAssertFalse(word(number, fixed: false), number)
+        }
+    }
+
+    // With English enabled too, its words next to a number are not French ones.
+    func testANumberNextToAnEnglishWordStaysANumber() throws {
+        let models = try ["ru", "en", "fr"].reduce(into: [String: TrigramModel]()) { m, lang in
+            let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Resources/trigram/\(lang).txt")
+            m[lang] = TrigramModel(text: try String(contentsOf: file, encoding: .utf8))
+        }
+        var ru = russianPC, en = abc, fr = french
+        ru.languageCode = "ru"; en.languageCode = "en"; fr.languageCode = "fr"
+        typealias Spell = (isWord: SpellCheck, guesses: (String, String) -> [String]?)
+        func decided(_ w: String, _ verdicts: [String: LearnedVerdict] = [:], _ spell: Spell? = nil) -> String? {
+            autoDecision(w, cur: ru, enabled: [ru, en, fr], model: { models[$0] }, learned: { verdicts[$0] }, sameScript: false, spell: spell)?.out
+        }
+        XCTAssertNil(decided("200шеуьы", ["200шеуьы": .keep]))   // undone once
+        XCTAssertNil(decided("сщ2"))                             // co2
+        let spell: Spell = (isWord: { w, _ in w == "tests" }, guesses: { _, _ in ["tests"] })
+        XCTAssertNotEqual(decided("2еуыеы", [:], spell), "tests")
+        // The repair's own edit, a doubled letter dropped, must not drop a digit either.
+        XCTAssertNotEqual(decided("22дшеу", [:], (isWord: { w, _ in w == "élite" }, guesses: { _, _ in [] })), "élite")
+        XCTAssertEqual(decided("сд2", ["сд": .convert]), "clé")  // taught by the user
+        XCTAssertEqual(decided("200шеуьы"), "200items")
+        XCTAssertNil(decided("еуые2"))          // test2, not testé
+        XCTAssertNil(decided("2мг"))
+        XCTAssertNil(decided("2ше"))            // "it" alone waits for a neighbour, so "2it" does too
+        XCTAssertEqual(decided("2сщду"), "école")
+        XCTAssertEqual(decided("в2о0"), "déjà")
+        XCTAssertEqual(decided("шеуьы"), "items")
     }
 
     // AZERTY has é on the "2" key: a number typed on Russian stays a number.

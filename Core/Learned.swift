@@ -16,11 +16,45 @@ public func autoDecision<L: AutoLayout>(_ w: String, strokes: [KeyStroke?] = [],
                                       learned: (String) -> LearnedVerdict?, sameScript: Bool,
                                       spell: (isWord: SpellCheck, guesses: (String, String) -> [String]?)?)
     -> (target: L, out: String, ambiguous: Bool, repaired: Bool)? {
+    let verdict = learned(learnedKey(w))
+    func decide(_ w: String, _ strokes: [KeyStroke?], _ enabled: [L], repair: Bool = true)
+        -> (target: L, out: String, ambiguous: Bool, repaired: Bool)? {
+        wordDecision(w, strokes: strokes, cur: cur, enabled: enabled, model: model, learned: { verdict ?? learned($0) },
+                     sameScript: sameScript, spell: spell, repair: repair)
+    }
+    // Digits at a word's edge are letters on AZERTY ("2сщду" is "école") and digits on the
+    // other layouts ("200шеуьы" is "200items", "еуые2" is "test2").
+    func isDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
+    func typesLetter(_ l: L) -> Bool { w.contains { digitTypesLetter($0, src: cur, dst: l) } }
+    let head = w.prefix(while: isDigit), tail = w.reversed().prefix(while: isDigit).count
+    let body = String(w.dropFirst(head.count).dropLast(tail))
+    guard head.count + tail > 0, !body.isEmpty, enabled.contains(where: typesLetter) else { return decide(w, strokes, enabled) }
+    // No typo repair here: it would drop the digit ("2еуыеы" -> "étests" -> "tests").
+    let whole = decide(w, strokes, enabled.filter { $0.script == cur.script || typesLetter($0) }, repair: false)
+    let others = enabled.filter { !typesLetter($0) }
+    // Too short to weigh one reading against the other ("сщ2" is co2).
+    if wordBody(body) < 3, verdict != .convert, others.contains(where: { $0.script != cur.script }) { return nil }
+    guard let plain = decide(body, Array(strokes.dropFirst(head.count).prefix(body.count)), others) else { return whole }
+    func score(_ d: (target: L, out: String, ambiguous: Bool, repaired: Bool)) -> Float {
+        d.target.languageCode.flatMap(model)?.score(d.out) ?? -.infinity
+    }
+    let margin = tail > 0 ? autoNumberAfterMargin : autoNumberBeforeMargin
+    if let whole, score(whole) > score(plain) + margin { return whole }
+    // A word with a number after it was never corrected: which of the two is wrong is not known.
+    return tail > 0 ? nil : (plain.target, head + plain.out, plain.ambiguous, plain.repaired)
+}
+
+private func wordDecision<L: AutoLayout>(_ w: String, strokes: [KeyStroke?], cur: L, enabled: [L],
+                                         model: (String) -> TrigramModel?,
+                                         learned: (String) -> LearnedVerdict?, sameScript: Bool,
+                                         spell: (isWord: SpellCheck, guesses: (String, String) -> [String]?)?, repair: Bool)
+    -> (target: L, out: String, ambiguous: Bool, repaired: Bool)? {
     let d = decideAutoTarget(w, cur: cur, enabled: enabled, model: model, learned: learned, sameScript: sameScript,
                              strokes: strokes)
     guard let spell else { return d.map { ($0.target, $0.out, $0.ambiguous, false) } }
     let s = spellCheckedTarget(w, cur: cur, enabled: enabled, decided: d, model: model, learned: learned,
                                isWord: spell.isWord, strokes: strokes)
+    guard repair else { return s.map { ($0.target, $0.out, $0.ambiguous, false) } }
     var overBudget = false
     let r = spellRepairedTarget(w, cur: cur, enabled: enabled, decided: s, model: model, learned: learned,
                                 isWord: spell.isWord, guesses: { word, lang in

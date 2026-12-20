@@ -1037,7 +1037,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         guard let hk = definition(slot) else { return }
         if IsSecureEventInputEnabled() { forgetTyped() }
         let target = autoRun.hotkeyTarget
-        let typed = (text: target.text, spaces: target.spaces, strokes: autoRun.hotkeyStrokes)
+        // While a conversion is being typed the word is its, not this press's: if there is nothing
+        // to undo by then (a click), the word is no longer at the caret.
+        let typed = autoPending > 0 ? (text: "", spaces: 0, strokes: [])
+            : (text: target.text, spaces: target.spaces, strokes: autoRun.hotkeyStrokes)
         guard tapSequences[slot, default: TapSequence()].activate(at: ProcessInfo.processInfo.systemUptime,
                                                                   taps: hk.taps) else { return }
         switch slot {
@@ -1152,6 +1155,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             switch type {
             case .flagsChanged:
                 me.handleTapFlags(modsFromCGFlags(event.flags))
+            case .keyDown where event.getIntegerValueField(.eventSourceUserData) == AppController.synthMarker:
+                break   // a conversion being typed must not cancel the next press of the hotkey
             case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown:
                 me.interruptTapCycles()   // a key/mouse during the hold -> not a tap
             case .tapDisabledByTimeout, .tapDisabledByUserInput:
@@ -2448,7 +2453,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
                 + "same=\(type == .keyDown && tapCode == me.dbgLastCode) "
                 + "flags=\(String(event.flags.rawValue, radix: 16)) synth=\(synth) "
                 + "pid=\(event.getIntegerValueField(.eventSourceUnixProcessID))")
-            if type == .keyDown, !synth { me.dbgLastCode = tapCode }
+            if type == .keyDown, !synth {
+                me.dbgLastCode = tapCode
+                me.interruptTapCycles()   // the hotkey's tap does not see a key this one holds back
+            }
             // Our own combo hotkeys are not typing: they neither end the word run
             // (the retype hotkey converts it) nor reach the buffer.
             if type == .keyDown, !synth,
@@ -2587,7 +2595,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         dbg("feed \(s.debugDescription) buf=\(autoRun.word.debugDescription) "
             + "app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")")
         let cur = Layout.enabledList().first { $0.id == currentSourceID() }
-        let event = autoRun.feed(s, stroke: keyStroke(code, flags), layout: cur, mapsToLetter: { self.mapsToLetter($0) })
+        let inNumber = autoRun.inNumber   // read here: the closure runs while `autoRun` is being changed
+        let event = autoRun.feed(s, stroke: keyStroke(code, flags), layout: cur, mapsToLetter: { self.mapsToLetter($0, inNumber: inNumber) })
         guard autoMode else { return false }   // the buffer still serves the hotkey
         switch event {
         case .none:
@@ -2704,10 +2713,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // Cyrillic layout enabled, such a char is word material ("было" arrives as
     // ",skj"), not a word boundary. Decided by the live layout maps, not a char
     // table, so any layout pair works. autoDecide re-vets the full word's shape.
-    private func mapsToLetter(_ ch: Character) -> Bool {
+    private func mapsToLetter(_ ch: Character, inNumber: Bool) -> Bool {
         let enabled = Layout.enabledList()
         guard let cur = enabled.first(where: { $0.id == currentSourceID() }) else { return false }
-        return mapsToOtherScript(ch, cur: cur, enabled: enabled)
+        return mapsToOtherScript(ch, cur: cur, enabled: enabled, inNumber: inNumber)
     }
 
     @discardableResult

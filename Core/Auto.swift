@@ -24,6 +24,11 @@ public let autoPunctPlausible: Float = -3.6
 // on 12 one-Latin + one-Cyrillic pairs, frequency-weighted: recall -0.06 points
 // at most, uk/ru leaks 0.54% -> 0.14%, English on de/fr/es/pl/pt 3.05% -> 0.13%.
 public let autoPlausible: Float = -4.0
+// How much better than English with a number a French word must read when é è ç à are at
+// its edge (`autoDecision`): "école" against "2cole", "testé" against "test2". Measured
+// 2026-12-20 on ru + en + fr: French kept 83% and 72%, English made French 1.2% and 0.4%.
+let autoNumberBeforeMargin: Float = -0.25
+let autoNumberAfterMargin: Float = 0.25
 // A 3-letter word both of whose readings score at least this is two real words
 // on the same keys ("рук" / "her", "цру" / "whe"): it waits for a neighbour like
 // a 1-2 letter word. Measured 2026-10-14 on Leipzig news sentences, 6 pairs:
@@ -703,6 +708,10 @@ public struct AutoRun {
     private var crossedTab = false
     // The current run outgrew a word: its letters are ignored until whitespace.
     private var tooLong = false
+    /// A digit no layout reads as a letter was typed right before the caret: the digits
+    /// after it belong to the same number (`mapsToOtherScript`).
+    public var inNumber: Bool { numberLength > 0 }
+    private var numberLength = 0
     // A dead key waits for the key it goes with; `accent` is what it types alone.
     private var waiting: (stroke: KeyStroke, accent: String)?
 
@@ -733,7 +742,7 @@ public struct AutoRun {
     /// Ends the run; the previous word can no longer join a correction.
     public mutating func reset() {
         word = ""; trail = ""; wordKeys = []; trailKeys = []
-        previous = nil; bridged = []; crossedTab = false; tooLong = false; waiting = nil
+        previous = nil; bridged = []; crossedTab = false; tooLong = false; waiting = nil; numberLength = 0
         dropSpacedWord()
     }
 
@@ -790,6 +799,8 @@ public struct AutoRun {
         // must not break the run: switching layout mid-word is exactly the
         // case that has to keep "ghj" so "ghjсто" is judged as one word.
         if s.isEmpty { return .none }
+        let number = numberLength
+        numberLength = 0
         if s == "\r" || s == "\n" {
             let event = Event.enter(word: word, trail: trail)
             endWord()
@@ -841,6 +852,7 @@ public struct AutoRun {
             trail.append(c); trailKeys.append(stroke)
         } else {
             reset()   // digits, interior punctuation, navigation: the run ends
+            if c.isASCII && c.isNumber || number > 0 && (c == "." || c == ",") { numberLength = number + 1 }
         }
         return .none
     }
@@ -855,6 +867,7 @@ public struct AutoRun {
     /// ending. A wide delete (word/line) leaves nothing to track.
     public mutating func backspace(wide: Bool) {
         if wide { reset(); return }
+        numberLength = max(0, numberLength - 1)
         if waiting != nil { waiting = nil; return }   // takes back the accent alone
         if spaces > 0 {
             // Deleting the last space rejoins the word: it is being typed again, and

@@ -22,16 +22,6 @@ Today auto-correct fixes a word at its boundary and holds the keys typed meanwhi
 
 **Steps:** collect a week of timings; count boundaries where keys were held (`hold` lines) and how long; decide; if it goes ahead, the pause detection and per-word re-decision belong in the engine (`AutoRun` in `Core/Auto.swift`) so both platforms share them.
 
-## French: accented letters on the digit row
-
-On AZERTY `é` is the "2" key, `è` 7, `ç` 9, `à` 0. A French word typed on a Russian layout has digits there ("école" is `2сщду`), and the engine keeps digits as digits toward a Latin layout, so neither auto-correct nor the hotkey fixes it.
-
-**Why:** measured 2026-12-20: of 11212 accented French words typed on Russian auto-correct fixes 538, though it fixes most unaccented ones. Czech and Slovak have the same digit row.
-
-**Open questions:** when a digit inside a letter run may count as a letter (never alone, never at the end of "word2"?); what it does to passwords, codes and names like "mp3"; measure false fixes over real words and codes first.
-
-**Steps:** `mapsToWordChar` excludes Latin targets by rule: try letting a digit join a word only with letters on both sides or before letters at its start, on layouts whose digit row types letters; then the same measurement as in HISTORY "letters typed with a dead key".
-
 ## Wide trigram model set
 
 Generate trigram models for ~40–60 languages of any alphabetic script (Latin, Cyrillic, Greek, Hebrew, Armenian, Georgian, Arabic) from the Hermit Dave *FrequencyWords* corpus and commit them to `Resources/trigram/`, so auto-mode works for far more language pairs than the current 8 (`de en es fr pl pt ru uk`).

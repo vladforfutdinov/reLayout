@@ -4,6 +4,13 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.6.0 — a one-modifier hotkey keeps its side on macOS
+
+- The recorder saved left or right (`pressedModKeys`), the tap matched either: `modsFromCGFlags` dropped the side, on a wrong belief that `CGEventFlags` has no device bits (it has the same `NX_DEVICE*` bits). Settings showed "left ⇧ ×2" while the right Shift fired it too; Windows always went by side.
+- Now as on Windows: one modifier by its side, a chord of several by kind (`tapKeys`). A synthetic event with a modifier but no side bit counts as the left key. Hotkeys recorded with the right key keep working with it; the default, left Shift ×2, no longer fires on the right Shift.
+- Left and right of one modifier are two hotkeys now, so the retype and the toggle hotkey may use them both.
+- Checks: `run-tests.sh` 61 on arm64 and x86_64, red on the old code for the side tests; e2e plain 50/50 on macOS 27.3.
+
 ## After v1.5.0 — one macOS build for Intel and Apple silicon, from macOS 12
 
 - Owner's reason: the app is small and light (17 MB of memory, no CPU when idle), so it suits second-hand Macs, and those are Intel. macOS 12 takes Macs from 2015, 13 from 2017 (Apple's lists). Lower than 12 is closed by Sparkle 2.10.

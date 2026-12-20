@@ -21,7 +21,7 @@ or download `reLayout.dmg` from the [latest release](https://github.com/vladforf
 ## Use
 
 1. Select the mistyped text — or select nothing right after typing a word to fix that word.
-2. Press the hotkey (default: **tap Shift twice**; on Windows, the left Shift).
+2. Press the hotkey (default: **tap left Shift twice**).
 3. Press again right away (before typing or clicking anything else) to try the next layout, and once there's none left, to undo.
 
 Only words in the wrong layout are converted: `я сказал ghbdtn` → `я сказал привет`. A word split by a layout switch is fixed too: `ghj` + switch + `сто` → `просто`. Letters typed with an accent key convert both ways (`рфишефсшэщт` ↔ `habitación`), and so do the French é è ç à on the digit row (`2сщду` → `école`); numbers stay numbers.

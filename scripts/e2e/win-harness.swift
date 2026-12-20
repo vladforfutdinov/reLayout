@@ -224,10 +224,6 @@ func runSpanish() -> Int32 {
     }
     say("layouts \(now.map { String($0, radix: 16) })")
 
-    // A layout added while the app runs gets its trigram model in the background,
-    // asked for by the first word, which is judged without it.
-    select(russian); type("hola "); pause(1500)
-
     reset(); select(russian); type("habitaci'on ")
     expect("spanish: accented word is fixed", "habitación ", cyrillic: false)
     hotkey()

@@ -114,6 +114,11 @@ func trigram(_ lang: String) -> TrigramModel? {
     return model
 }
 
+/// A key in WinLayout's stroke encoding (plain, Shift, AltGr, both).
+private func keyStroke(_ vk: UINT, shift: Bool, altgr: Bool) -> KeyStroke {
+    KeyStroke(keyCode: UInt16(truncatingIfNeeded: vk), mods: (shift ? 1 : 0) | (altgr ? 2 : 0))
+}
+
 /// The character this key produces under the live keyboard state (Shift, AltGr,
 /// CapsLock, and the layout of the focused app). Empty for keys that type nothing.
 /// - Parameter shift: Shift as it was when the key was pressed; nil reads it live.
@@ -224,7 +229,8 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = fa
             return false
         }
         guard shortcut || navigation || vk == vkSpace || vk == vkTab
-                || WinLayout.current().map({ !character(vk, scan, $0).isEmpty }) == true else { return false }
+                || WinLayout.current().map({ !character(vk, scan, $0).isEmpty || $0.deadKeys.contains(keyStroke(vk, shift: shift, altgr: altgr)) })
+                    == true else { return false }
         switch gate.key((vk, scan, shift, ctrl), at: seconds()) {
         case .pass: break
         case .hold: return true
@@ -277,9 +283,7 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = fa
     case vkSpace:  text = " "
     default:       text = typed ?? character(vk, scan, cur)
     }
-    // The key pressed, in WinLayout's stroke encoding (plain, Shift, AltGr, both).
-    let stroke = KeyStroke(keyCode: UInt16(truncatingIfNeeded: vk), mods: (shift ? 1 : 0) | (altgr ? 2 : 0))
-    let event = run.feed(text, stroke: stroke, mapsToLetter: { mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList()) })
+    let event = run.feed(text, stroke: keyStroke(vk, shift: shift, altgr: altgr), layout: cur, mapsToLetter: { mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList()) })
     guard autoEnabled else { return false }   // the run still serves the hotkey
     switch event {
     case .none:
@@ -508,6 +512,7 @@ private func finishFix(afterTab: Bool = false) {
             onHook { password.set(yes) }
         }
     }
+    var afterDead = false
     while let key = onHook({ () -> HeldKey? in
         // A fix queued meanwhile (a replayed key started one, or the watchdog let
         // a new word through) replays what is held after it runs.
@@ -533,7 +538,10 @@ private func finishFix(afterTab: Bool = false) {
         if onHook({ autoFeed(vk: key.vk, scan: key.scan, shortcut: false, shift: key.shift, typed: text, replayed: true) }) {
             return   // that key started another fix; the rest stays held for it to replay
         }
-        if text.isEmpty || key.vk == vkSpace || key.vk == vkTab || key.vk == vkBack || navigationVKs.contains(key.vk) {
+        // A dead key goes out as a key, and so does the one after it: the app composes them.
+        let asKey = text.isEmpty || afterDead
+        afterDead = cur?.deadKeys.contains(keyStroke(key.vk, shift: key.shift, altgr: false)) == true
+        if asKey || key.vk == vkSpace || key.vk == vkTab || key.vk == vkBack || navigationVKs.contains(key.vk) {
             sendKeyTap(Int32(key.vk), shift: key.shift)   // apps act on these keys, not on their text
             // Focus may move with a Tab, and a read right after it could still see the
             // old field: unknown until the next typed word asks again.

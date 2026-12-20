@@ -201,6 +201,63 @@ func loadLayout(_ klid: String) -> HKL? {
     klid.withCString(encodedAs: UTF16.self) { LoadKeyboardLayoutW($0, 0) }
 }
 
+/// Letters typed with a dead key (´ then o), with Spanish and Russian as the only layouts
+/// (argument `spanish`). Both put ´ / э on the ' key. The layouts come back as after `runThai`.
+func runSpanish() -> Int32 {
+    pause(500)
+    let before = layouts()
+    guard let es = loadLayout("0000040A"), let russian = loadLayout("00000419") else { say("SKIP  no Spanish or Russian layout"); return 1 }
+    latin = es
+    requireFocus()
+    select(es)
+    before.filter { ![0x040A, 0x0419].contains(lang($0)) }.forEach { UnloadKeyboardLayout($0) }
+    pause(800)
+    let now = layouts().map(lang)
+    guard Set(now) == [0x040A, 0x0419] else {
+        say("SKIP  could not get Spanish + Russian alone; have \(now.map { String($0, radix: 16) })")
+        return 1
+    }
+    say("layouts \(now.map { String($0, radix: 16) })")
+
+    reset(); select(russian); type("habitaci'on ")
+    expect("spanish: accented word is fixed", "habitación ", cyrillic: false)
+    hotkey()
+    expect("spanish: its undo", "рфишефсшэщт ", cyrillic: true)
+
+    reset("ab "); select(russian); type("canci'on"); hotkey()
+    expect("spanish: hotkey, text before it kept", "ab canción", cyrillic: false)
+    hotkey()
+    expect("spanish: its undo, text before it kept", "ab сфтсшэщт", cyrillic: true)
+
+    reset("ab "); type("habitaci'on"); hotkey()
+    expect("spanish: ó typed with two keys is one character", "ab рфишефсшэщт", cyrillic: true)
+    hotkey()
+    expect("spanish: and its undo", "ab habitación", cyrillic: false)
+
+    reset("ab "); type("coraz'o\u{8}'on"); hotkey()
+    expect("spanish: Backspace takes ó whole", "ab сщкфяэщт", cyrillic: true)
+
+    reset("ab "); type("ho'\u{8}la"); hotkey()
+    expect("spanish: Backspace takes a waiting accent", "ab рщдф", cyrillic: true)
+
+    reset("x "); type("a' "); hotkey()
+    expect("spanish: an accent released by a space", "x фэ", cyrillic: true)
+
+    reset(); type("tambi'en ")
+    expect("spanish: right word stays", "también ", cyrillic: false, settle: 800)
+
+    reset(); select(russian); type("situaci'on est'a ")
+    expect("spanish: an accent typed during a fix", "situación está ", cyrillic: false)
+
+    reset("habitación", selectAll: true); hotkey()
+    expect("spanish: selection converts", "рфишефсшэщт", cyrillic: true)
+    hotkey()
+    expect("spanish: selection pressed again goes back", "habitación", cyrillic: false)
+
+    say(failures == 0 ? "\nall passed" : "\n\(failures) failed")
+    return Int32(failures)
+}
+
 /// The hotkey with en-US and Thai Kedmanee as the only layouts (argument `thai`).
 /// The other loaded layouts are unloaded, and Thai after the pass:
 /// scripts/e2e-win.ps1 then puts the user's own list back.
@@ -295,6 +352,7 @@ func runThai() -> Int32 {
 
 func runScenarios() -> Int32 {
     if CommandLine.arguments.contains("thai") { return runThai() }
+    if CommandLine.arguments.contains("spanish") { return runSpanish() }
     pause(500)
     let all = layouts()
     guard let l = all.first(where: { lang($0) == 0x0409 }),

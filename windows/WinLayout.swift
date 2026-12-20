@@ -1,3 +1,4 @@
+import RelayoutNative
 import WinSDK
 import ReLayoutCore
 
@@ -12,6 +13,7 @@ final class WinLayout: AutoLayout {
     let id: String
     private(set) var charToStroke: [String: KeyStroke] = [:]
     private(set) var strokeToChar: [KeyStroke: String] = [:]
+    private(set) var deadKeys: Set<KeyStroke> = []
     private(set) var script = Script.common
 
     private init(_ hkl: HKL) {
@@ -105,7 +107,7 @@ final class WinLayout: AutoLayout {
             let scan = MapVirtualKeyExW(UINT(v), 0 /* MAPVK_VK_TO_VSC */, hkl)
             return scan == 0 ? nil : (vk: UINT(v), scan: scan)
         }
-        var samples: [(stroke: KeyStroke, text: String)] = []
+        var samples: [(stroke: KeyStroke, text: String)] = [], dead: [(stroke: KeyStroke, accent: WCHAR)] = []
         for c in combos {
             var state = [BYTE](repeating: 0, count: 256)
             if c.shift { state[Int(VK_SHIFT)] = 0x80 }
@@ -113,13 +115,35 @@ final class WinLayout: AutoLayout {
             for k in keys {
                 var buf = [WCHAR](repeating: 0, count: 8)
                 let r = ToUnicodeEx(k.vk, k.scan, state, &buf, 8, noChange, hkl)
-                guard r > 0 else { continue }   // 0 = none, <0 = dead key: skip
-                let s = String(decoding: buf.prefix(Int(r)), as: UTF16.self)
+                guard r != 0 else { continue }   // < 0: a dead key, `buf` has its accent
+                let s = String(decoding: buf.prefix(Int(abs(r))), as: UTF16.self)
                 guard let f = s.unicodeScalars.first, f.value >= 0x20 else { continue }
-                samples.append((KeyStroke(keyCode: UInt16(k.vk), mods: c.idx), s))
+                let stroke = KeyStroke(keyCode: UInt16(k.vk), mods: c.idx)
+                samples.append((stroke, s))
+                if r < 0 { dead.append((stroke, buf[0])) }
             }
         }
-        (charToStroke, strokeToChar) = layoutTables(samples)
+        (charToStroke, strokeToChar) = layoutTables(samples, pairs: deadPairs(dead, samples))
+        deadKeys = Set(strokeToChar.keys.compactMap(\.dead))
         script = layoutScript(strokeToChar)
+    }
+
+    /// What each key types after each dead key (`relayout_dead_pairs`).
+    private func deadPairs(_ dead: [(stroke: KeyStroke, accent: WCHAR)], _ samples: [(stroke: KeyStroke, text: String)])
+        -> [(stroke: KeyStroke, text: String)] {
+        guard !dead.isEmpty else { return [] }
+        let cap = 4096
+        var table = [UInt16](repeating: 0, count: cap * 3)
+        let n = Int(relayout_dead_pairs(UnsafeMutableRawPointer(hkl), &table, Int32(cap)))
+        let keys = Dictionary(grouping: samples, by: \.text)
+        var pairs: [(stroke: KeyStroke, text: String)] = []
+        for t in 0..<n {
+            let letter = String(decoding: [table[t * 3 + 1]], as: UTF16.self)
+            let composed = String(decoding: [table[t * 3 + 2]], as: UTF16.self)
+            for d in dead where d.accent == table[t * 3] {
+                for key in keys[letter] ?? [] { pairs.append((key.stroke.after(d.stroke), composed)) }
+            }
+        }
+        return pairs
     }
 }

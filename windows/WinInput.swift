@@ -86,7 +86,8 @@ func typeText(_ s: String, in layout: WinLayout) -> Bool {
             inputs += [vkEvent(VK_RETURN), vkEvent(VK_RETURN, up: true)]
             continue
         }
-        guard let stroke = layout.charToStroke[String(ch)] else {
+        // A dead key or a letter that needs one goes as text: typed as keys, the accent would wait.
+        guard let stroke = layout.charToStroke[String(ch)], stroke.dead == nil, !layout.deadKeys.contains(stroke) else {
             guard inputs.isEmpty || send(inputs) else { return false }
             inputs = []
             guard sendUnicode(String(ch)) else { return false }

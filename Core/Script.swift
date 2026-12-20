@@ -80,7 +80,7 @@ public func layoutScript(_ strokeToChar: [KeyStroke: String]) -> Script {
         for v in values { if let s = v.unicodeScalars.first.flatMap(scriptOf) { n[s, default: 0] += 1 } }
         return n.max { $0.value != $1.value ? $0.value < $1.value : $0.key.code > $1.key.code }?.key
     }
-    return majority(strokeToChar.filter { $0.key.mods == 0 }.map(\.value))
+    return majority(strokeToChar.filter { $0.key.mods == 0 && $0.key.dead == nil }.map(\.value))
         ?? majority(Array(strokeToChar.values)) ?? .common
 }
 

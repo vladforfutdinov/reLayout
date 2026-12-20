@@ -132,6 +132,24 @@ func testPlainKeyWinsReverseMap() {
     eq(transliterate("```", from: us, to: uk), "ґґґ", "and back")
 }
 
+func testDeadKeysOfSystemLayouts() {
+    let all = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
+    func layout(_ id: String) -> Layout? {
+        all.compactMap(Layout.init).first { $0.id == "com.apple.keylayout." + id }
+    }
+    guard let us = layout("US"), let ru = layout("RussianWin"), let es = layout("Spanish-ISO"), let pt = layout("Portuguese"),
+          let el = layout("Greek"), let fr = layout("French")
+    else { check(false, "system layouts US, RussianWin, Spanish-ISO, Portuguese, Greek and French present"); return }
+    eq(transliterate("рфишефсшэщт", from: ru, to: es), "habitación", "Spanish ó is ´ and o")
+    eq(transliterate("habitación", from: es, to: ru), "рфишефсшэщт", "and back")
+    eq(transliterate("тэфщ", from: ru, to: pt), "não", "Portuguese ã")
+    eq(transliterate("жхужу", from: ru, to: fr), "même", "French ê")
+    eq(transliterate("kalhm;era", from: us, to: el), "καλημέρα", "Greek έ")
+    eq(transliterate("καλημέρα", from: el, to: us), "kalhm;era", "and back, not through its Option key")
+    check(us.deadKeys.allSatisfy { $0.mods == UInt32(optionKey) >> 8 }, "US has dead keys on Option only")
+    check(ru.deadKeys.isEmpty, "Russian has none")
+}
+
 // MARK: - entry
 
 #if TESTING
@@ -148,6 +166,7 @@ struct ReLayoutTests {
         testHotkeyIsCombo()
         testHotkeyPersistence()
         testDbgRedact()
+        testDeadKeysOfSystemLayouts()
         testPlainKeyWinsReverseMap()
 
         print("\n\(passed) passed, \(failed) failed")

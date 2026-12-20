@@ -11,36 +11,72 @@
 public struct KeyStroke: Hashable {
     public let keyCode: UInt16
     public let mods: UInt32   // platform modifier-state encoding (carbon mods >> 8 on macOS)
+    // The dead key pressed just before, when the two type one character.
+    private var deadCode: UInt16?, deadMods: UInt32 = 0
+
     public init(keyCode: UInt16, mods: UInt32) {
         self.keyCode = keyCode
         self.mods = mods
     }
+
+    /// This key pressed after a dead key: O after ´ types ó.
+    public func after(_ dead: KeyStroke) -> KeyStroke {
+        var s = self
+        s.deadCode = dead.keyCode; s.deadMods = dead.mods
+        return s
+    }
+
+    /// The dead key of a two-key character, nil for a plain key.
+    public var dead: KeyStroke? { deadCode.map { KeyStroke(keyCode: $0, mods: deadMods) } }
+
+    /// The keys pressed, in order: one, or a dead key and the key after it.
+    var keys: [KeyStroke] { dead.map { [$0, KeyStroke(keyCode: keyCode, mods: mods)] } ?? [self] }
 }
 
 // Conversion-relevant surface of a keyboard layout. Lets the engine run over a
 // live layout or injected fixtures (tests) without knowing how the maps are built.
 //   strokeToChar : physical key+mods  -> produced character
 //   charToStroke : produced character -> physical key+mods   (reverse)
+//   deadKeys     : keys that type nothing until the next one; `strokeToChar` has the
+//                  accent each types alone, and `key.after(dead)` for what a pair types
 public protocol LayoutMaps {
     var charToStroke: [String: KeyStroke] { get }
     var strokeToChar: [KeyStroke: String] { get }
+    var deadKeys: Set<KeyStroke> { get }
     var script: Script { get }
+}
+
+public extension LayoutMaps {
+    var deadKeys: Set<KeyStroke> { Set(strokeToChar.keys.compactMap(\.dead)) }
 }
 
 /// Builds a layout's two tables from samples of what each key stroke types, in any order.
 /// A character typed by several strokes maps back to the one with the numerically
 /// smallest `mods` (both platforms encode fewer modifiers as a smaller value), then
 /// the smallest key code; a stroke that types several strings keeps its first sample.
-public func layoutTables(_ samples: [(stroke: KeyStroke, text: String)])
+/// One key wins over a dead-key pair with the same modifiers, a pair over a key with more
+/// (Greek ά is ΄ then α, though Option+α types it too).
+/// - Parameter pairs: what each key types after each dead key (`key.after(dead)`). One that
+///   does not compose a single character is dropped. `samples` holds the dead keys too,
+///   with the accent each types alone.
+public func layoutTables(_ samples: [(stroke: KeyStroke, text: String)], pairs: [(stroke: KeyStroke, text: String)] = [])
     -> (charToStroke: [String: KeyStroke], strokeToChar: [KeyStroke: String]) {
     var c2s: [String: KeyStroke] = [:], s2c: [KeyStroke: String] = [:]
-    let ranked = samples.enumerated().sorted {
-        ($0.element.stroke.mods, $0.element.stroke.keyCode, $0.offset) < ($1.element.stroke.mods, $1.element.stroke.keyCode, $1.offset)
-    }.map(\.element)
-    for (stroke, text) in ranked {
-        if s2c[stroke] == nil { s2c[stroke] = text }
-        if c2s[text] == nil { c2s[text] = stroke }
+    func rank(_ s: KeyStroke) -> (UInt32, Int, UInt16) { (max(s.mods, s.dead?.mods ?? 0), s.dead == nil ? 0 : 1, s.keyCode) }
+    func add(_ list: [(stroke: KeyStroke, text: String)]) {
+        let ranked = list.enumerated().sorted {
+            let a = rank($0.element.stroke), b = rank($1.element.stroke)
+            return a == b ? $0.offset < $1.offset : a < b
+        }.map(\.element)
+        for (stroke, text) in ranked {
+            if s2c[stroke] == nil { s2c[stroke] = text }
+            if let old = c2s[text], rank(old) <= rank(stroke) { continue }
+            c2s[text] = stroke
+        }
     }
+    add(samples)
+    let accents = Set(pairs.compactMap { $0.stroke.dead.flatMap { s2c[$0] } })
+    add(pairs.filter { $0.text.count == 1 && !accents.contains($0.text) })
     return (c2s, s2c)
 }
 
@@ -50,33 +86,41 @@ public func layoutTables(_ samples: [(stroke: KeyStroke, text: String)])
 // Layout-driven, so the Option/AltGr layer (ß/æ <-> ы/э) resolves automatically —
 // no hand-coded character tables.
 
+/// The text is taken apart into the keys that type it, and those keys are read on `dst`:
+/// ó is ´ and O, which Russian types as "эщ", and "эщ" is ó again on Spanish.
 /// - Parameter strokes: the key strokes that typed `text`, one per character where
 ///   known (nil, or a shorter array, falls back to the reverse map). A pressed key
 ///   is authoritative; the character's case is kept (Caps Lock types a capital on a
 ///   plain stroke).
 public func transliterate(_ text: String, from src: LayoutMaps, to dst: LayoutMaps,
                           strokes: [KeyStroke?] = []) -> String {
-    var out = ""
+    // A character no key of which types anything on `dst` stays as it is (`stroke` nil).
+    var keys: [(stroke: KeyStroke?, text: String, upper: Bool)] = []
+    func add(_ stroke: KeyStroke?, upper: Bool = false) -> Bool {
+        guard let parts = stroke?.keys, parts.allSatisfy({ dst.strokeToChar[$0] != nil }) else { return false }
+        keys += parts.map { ($0, "", upper) }
+        return true
+    }
     for (i, ch) in text.enumerated() {
-        let key = String(ch)
-        if i < strokes.count, let stroke = strokes[i], let mapped = dst.strokeToChar[stroke] {
-            out += ch.isUppercase && mapped.first?.isLowercase == true ? mapped.uppercased() : mapped
-        } else if let stroke = src.charToStroke[key], let mapped = dst.strokeToChar[stroke] {
-            out += mapped
-        } else if ch.unicodeScalars.count > 1 {
-            // A grapheme cluster that is several keys: Thai "ต่" is the 9 key then
-            // the j key, so each scalar is looked up on its own.
-            for u in ch.unicodeScalars {
-                let k = String(u)
-                if let stroke = src.charToStroke[k], let mapped = dst.strokeToChar[stroke] {
-                    out += mapped
-                } else {
-                    out += k
-                }
-            }
-        } else {
-            out += key
+        if i < strokes.count, add(strokes[i], upper: ch.isUppercase) { continue }
+        if add(src.charToStroke[String(ch)]) { continue }
+        // A grapheme cluster that is several keys: Thai "ต่" is the 9 key then
+        // the j key, so each scalar is looked up on its own.
+        for u in ch.unicodeScalars.map(String.init) where ch.unicodeScalars.count == 1 || !add(src.charToStroke[u]) {
+            keys.append((nil, u, false))
         }
+    }
+    var out = "", i = 0
+    func type(_ s: String, upper: Bool) { out += upper && s.first?.isLowercase == true ? s.uppercased() : s }
+    while i < keys.count {
+        let k = keys[i]
+        if let dead = k.stroke, i + 1 < keys.count, let s = keys[i + 1].stroke.flatMap({ dst.strokeToChar[$0.after(dead)] }) {
+            type(s, upper: keys[i + 1].upper)
+            i += 2
+            continue
+        }
+        type(k.stroke.flatMap { dst.strokeToChar[$0] } ?? k.text, upper: k.upper)
+        i += 1
     }
     return out
 }
@@ -130,7 +174,8 @@ public func mapsToConnector(_ ch: Character, src: LayoutMaps, dst: LayoutMaps) -
 
 // True if any char of `w` becomes word material when retyped src -> dst: a letter
 // (or combining mark) of dst's script — "," is б on ЙЦУКЕН, "9" is ต and "j" is ่
-// on Thai, ß/æ on Option are ы/э — or, with `connectors`, an intra-word connector.
+// on Thai, ß/æ on Option are ы/э — a dead key of dst (";" is the Greek ΄ of ά), or, with
+// `connectors`, an intra-word connector.
 // Not a Latin letter: Latin layouts put accented letters on digit and punctuation
 // keys (AZERTY "2" is é, German ";" is ö), which stay digits and punctuation when
 // typed for another layout. The Ukrainian apostrophe has no key of its own on a
@@ -140,7 +185,7 @@ public func mapsToWordChar(_ w: Substring, src: LayoutMaps, dst: LayoutMaps,
     for ch in w {
         guard let st = src.charToStroke[String(ch)], let m = dst.strokeToChar[st],
               let f = m.unicodeScalars.first else { continue }
-        if dst.script != .latin, letterScript(f) == dst.script { return true }
+        if dst.script != .latin, letterScript(f) == dst.script || dst.deadKeys.contains(st) { return true }
         if connectors, m.count == 1, isWordConnector(Character(m)) { return true }
     }
     return false

@@ -209,7 +209,7 @@ public func spellWarmUp<L: AutoLayout>(_ enabled: [L]) -> [(lang: String, word: 
     var out: [(lang: String, word: String)] = []
     for layout in enabled {
         let letters = layout.strokeToChar
-            .filter { $0.key.mods == 0 && $0.value.unicodeScalars.allSatisfy { letterScript($0) == layout.script } }
+            .filter { $0.key.mods == 0 && $0.key.dead == nil && $0.value.unicodeScalars.allSatisfy { letterScript($0) == layout.script } }
             .sorted { $0.key.keyCode < $1.key.keyCode }.prefix(5).map(\.value)
         guard !letters.isEmpty else { continue }
         for lang in scriptLanguages(layout.script, enabled: enabled) where !out.contains(where: { $0.lang == lang }) {
@@ -703,6 +703,8 @@ public struct AutoRun {
     private var crossedTab = false
     // The current run outgrew a word: its letters are ignored until whitespace.
     private var tooLong = false
+    // A dead key waits for the next key: nothing of it counts as typed yet.
+    private var pendingDead: KeyStroke?
 
     public init() {}
 
@@ -730,7 +732,7 @@ public struct AutoRun {
     /// Ends the run; the previous word can no longer join a correction.
     public mutating func reset() {
         word = ""; trail = ""; wordKeys = []; trailKeys = []
-        previous = nil; bridged = []; crossedTab = false; tooLong = false
+        previous = nil; bridged = []; crossedTab = false; tooLong = false; pendingDead = nil
         dropSpacedWord()
     }
 
@@ -741,12 +743,33 @@ public struct AutoRun {
     /// Feeds the text one keystroke produced.
     /// - Parameters:
     ///   - stroke: the key pressed, when the platform knows it.
+    ///   - layout: the layout it was pressed on, for its dead keys: ´ then o is one ó.
     ///   - mapsToLetter: true when the character types a letter on an enabled layout
     ///   of another script (`mapsToOtherScript`: "," is б), so ",skj" buffers as
     ///   "было" instead of breaking the word.
-    public mutating func feed(_ s: String, stroke: KeyStroke? = nil, mapsToLetter: (Character) -> Bool) -> Event {
-        // A key that types nothing (Globe/fn — the layout switch itself, dead keys,
-        // F-keys) must not break the run: switching layout mid-word is exactly the
+    public mutating func feed(_ s: String, stroke: KeyStroke? = nil, layout: LayoutMaps? = nil,
+                              mapsToLetter: (Character) -> Bool) -> Event {
+        if let layout, let stroke {
+            let isDead = layout.deadKeys.contains(stroke)
+            if let dead = pendingDead, isDead || !s.isEmpty {
+                pendingDead = nil
+                // What the keys type comes from the tables: `s` may already carry the accent
+                // (Windows), and tells only the case (Caps Lock).
+                func cased(_ c: String) -> String {
+                    s.last?.isUppercase == true && c.first?.isLowercase == true ? c.uppercased() : c
+                }
+                if let c = layout.strokeToChar[stroke.after(dead)] {
+                    return feed(cased(c), stroke: stroke.after(dead), mapsToLetter: mapsToLetter)
+                }
+                // Nothing to compose: the accent is typed on its own, before this key. A space only releases it.
+                if let accent = layout.strokeToChar[dead] { _ = feed(accent, stroke: dead, mapsToLetter: mapsToLetter) }
+                if s == " " { return .none }
+                if !isDead, let c = layout.strokeToChar[stroke] { return feed(cased(c), stroke: stroke, mapsToLetter: mapsToLetter) }
+            }
+            if isDead { pendingDead = stroke; return .none }
+        }
+        // A key that types nothing (Globe/fn — the layout switch itself, F-keys)
+        // must not break the run: switching layout mid-word is exactly the
         // case that has to keep "ghj" so "ghjсто" is judged as one word.
         if s.isEmpty { return .none }
         if s == "\r" || s == "\n" {
@@ -814,6 +837,7 @@ public struct AutoRun {
     /// ending. A wide delete (word/line) leaves nothing to track.
     public mutating func backspace(wide: Bool) {
         if wide { reset(); return }
+        if pendingDead != nil { pendingDead = nil; return }   // takes back the accent alone
         if spaces > 0 {
             // Deleting the last space rejoins the word: it is being typed again, and
             // the short-word rule must not pair it with itself.

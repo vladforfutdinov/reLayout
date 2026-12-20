@@ -408,6 +408,13 @@ func runFrench(_ h: Harness, _ ids: [String]) -> Int {
     expect(h, "french: right word stays", "école ", layout: fr, settle: 800)
     reset(h); type("ghbdtn ")
     expect(h, "french: Russian word typed on French is fixed", "привет ", layout: ru)
+    // A, Q, Z, W and M are on other keys than on a QWERTY layout.
+    reset(h); type("rjnjhsq ")
+    expect(h, "french: Russian й is the A key", "который ", layout: ru)
+    reset(h); select(ru); type("se;qine ")
+    expect(h, "french: A and M are on their AZERTY keys", "semaine ", layout: fr)
+    reset(h); select(ru); type("2tqge de;qin ")
+    expect(h, "french: a word typed while the first is being fixed", "étage demain ", layout: fr)
     reset(h, "école", selectAll: true); hotkey()
     expect(h, "french: selection converts", "2сщду", layout: ru)
     hotkey()

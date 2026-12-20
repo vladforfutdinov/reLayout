@@ -253,6 +253,13 @@ func runFrench() -> Int32 {
     expect("french: right word stays", "école ", language: 0x040C, settle: 800)
     reset(); type("ghbdtn ")
     expect("french: Russian word typed on French is fixed", "привет ", language: 0x0419)
+    // A, Q, Z, W and M are on other keys than on a QWERTY layout.
+    reset(); type("rjnjhsq ")
+    expect("french: Russian й is the A key", "который ", language: 0x0419)
+    reset(); select(russian); type("se;qine ")
+    expect("french: A and M are on their AZERTY keys", "semaine ", language: 0x040C)
+    reset(); select(russian); type("2tqge de;qin ")
+    expect("french: a word typed while the first is being fixed", "étage demain ", language: 0x040C)
     reset("école", selectAll: true); hotkey()
     expect("french: selection converts", "2сщду", language: 0x0419)
     hotkey()

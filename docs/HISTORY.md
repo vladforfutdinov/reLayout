@@ -4,6 +4,19 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.5.0 — letters typed with a dead key (ó, ñ, ê, έ)
+
+- ó is ´ then o. The engine took every character for one key, so "habitación" came out as `habitaci´on`, auto-correct fixed no such word, and on its own layout the run held one character more than the screen. Both directions work now, for the hotkey and auto-correct.
+- Design changed from the backlog's "list of keystrokes per character": a `KeyStroke` carries the dead key pressed before it (`key.after(dead)`). One stroke per character stays true, so nothing that slices words by index had to change. The Thai rule (a mark joins its letter, and that Character carries no key) stays as it is: those are two characters of text under one Character, not one composed letter.
+- Windows, measured in the VM: the accent a dead key leaves waiting belongs to the whole session, not to a thread. A probe through `ToUnicodeEx` on one thread turned the next O of another into "ò" and left one waiting behind it, so sampling that way would land on the user's typing. The pairs come from the layout DLL's own table instead; checked against real composition for all 218 layouts (92 with dead keys, 8354 pairs): no difference.
+- macOS: 176 of 266 layouts compose letters. Their single-key tables did not change, and no character lost its key. A layout builds in 1–2 ms for the usual ones, 9 ms at worst (105 ms before the pairs that compose nothing were dropped ahead of the sort).
+- Real words from the system dictionaries, typed on Russian, fixed by auto-correct before and after, accented ones only: Spanish 274 → 5491 of 6661, Portuguese 420 → 5184 of 6071, French 1 → 538 of 11212 (most French accents sit on the digit row, a separate limit, see the backlog). Right words changed wrongly, over ten pairs of layouts (about 240,000 different words): 4 more than before, all rare ("кэшу" → "ríe").
+- Review, two rounds. Caught: a word may end in an accent key ("всех" on French, "каноэ" on Spanish), and the Backspace that only cancels the waiting accent has to be counted; a pair must not outrank a Shift+Option key (Í on US is Ы on Ukrainian); the accent must not be composed on a layout switched to meanwhile.
+- Two accents in a row drop the word: macOS types one and keeps the other waiting, Windows types both at once (seen in the VM). Dead keys pressed one after another to make one letter (Vietnamese, polytonic Greek) are not composed.
+- Known and left: a macOS fix that hangs releases a held accent as text ("´o"); on layouts where accent and space type both (Canadian French) an accent released by a space is followed by one more character than the app knows, so nothing is erased across it.
+- Tests: `swift test` 223, `run-tests.sh` 54 (the real system layouts included), 14 mutations of the new rules, each caught.
+- e2e is not done. The machine was locked overnight: macOS ran UTM at background priority (4 instead of 31), passes took 4–5 times longer, and v1.5.0 failed 7 and 9 scenarios of 45 in the same conditions where this branch failed 6 and 9. The Spanish pass on Windows got 13 of 17, the lost ones being hotkey presses the slow guest stretched past the double-tap window, or words judged before the password answer. The macOS VM would not restore its saved session while the screen was locked ("permission denied"). All passes on both VMs are to be run with the screen unlocked before a merge.
+
 ## v1.5.0 released
 
 - Tag `v1.5.0` on `1f0f45d` (notes `docs/release-notes/v1.5.0.md`, `-windows.md`); `main` pushed, `origin/main` = `1f0f45d`. Minor version: Thai layouts (PR #4–#6 by tomzt) and any mix of writing systems are new. Gate: `run-tests.sh` 45 passed, `swift test` 206 passed, e2e on both VMs (results in the block below).

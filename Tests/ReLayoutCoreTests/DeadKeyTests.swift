@@ -143,6 +143,22 @@ final class DeadKeyTests: XCTestCase {
         XCTAssertEqual(run.plan(raw: "rfy", out: "кан", script: .cyrillic)?.original, "rfy")
     }
 
+    // "hola ´": the accent is between the word and the caret.
+    func testAnAccentAfterASpacedWordEndsItsTurnAsTheHotkeyTarget() {
+        var run = AutoRun()
+        _ = type([4, 31, 37, 0, 49], on: es, &run, enabled: [es, ru])
+        XCTAssertEqual(run.hotkeyTarget.text, "hola")
+        _ = type([39], on: es, &run, enabled: [es, ru])
+        XCTAssertEqual(run.hotkeyTarget.text, "")
+    }
+
+    func testAKeyOfAnUnknownLayoutAfterAnAccentDropsTheWord() {
+        var run = AutoRun()
+        _ = type([4, 31, 39], on: es, &run, enabled: [es, ru])
+        _ = run.feed("n", stroke: key(45), layout: nil, mapsToLetter: { _ in false })
+        XCTAssertEqual(run.hotkeyTarget.text, "n")
+    }
+
     func testTwoAccentsInARowDropTheWord() {
         var run = AutoRun()
         _ = type([0, 39, 39, 31], on: es, &run, enabled: [es, ru])
@@ -157,6 +173,13 @@ final class DeadKeyTests: XCTestCase {
         _ = type([31], on: ru, &run, enabled: [es, ru])
         // ´ is punctuation on Russian: the word starts over after it, as after "ho?".
         XCTAssertEqual(run.hotkeyTarget.text, "щ")
+
+        // Portuguese has another accent, ~, on that key.
+        let pt = layout("pt", "qwertyuiop+asdfghjklç~zxcvbnm,", dead: [(key(39), "aã oõ")])
+        run = AutoRun()
+        _ = type([4, 31, 39], on: es, &run, enabled: [es, pt])
+        _ = type([31], on: pt, &run, enabled: [es, pt])
+        XCTAssertEqual(run.hotkeyTarget.text, "o")
     }
 
     func testCapsLockLetterAfterAnAccent() {

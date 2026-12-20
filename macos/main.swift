@@ -2796,7 +2796,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             if k.s == "\r" || k.s == "\n" {
                 // No Return follow-up here: its "before" read would race this very key.
                 autoRun.reset()
-            } else if autoFeed(k.s, code: k.code, flags: k.flags) { break }
+            } else if autoFeed(k.s, code: k.code, flags: k.flags) { replayedDead = false; break }
             // A dead key and the key after it go out as keys, not as text: the app composes
             // them, also when the second one is still to be typed.
             let dead = cur?.deadKeys.contains(keyStroke(k.code, k.flags)) == true, asKey = dead || replayedDead

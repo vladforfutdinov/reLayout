@@ -778,7 +778,13 @@ public struct AutoRun {
                 }
                 if s.count > 1, let event = typed(stroke) { return event }
             }
-            if let accent { waiting = (stroke, accent); return .none }
+            if let accent {
+                if word.isEmpty, trail.isEmpty { dropSpacedWord() }   // no longer right before the caret
+                waiting = (stroke, accent)
+                return .none
+            }
+        } else if waiting != nil, !s.isEmpty {
+            reset()   // typed on no known layout (an input method): what became of the accent is not known
         }
         // A key that types nothing (Globe/fn — the layout switch itself, F-keys)
         // must not break the run: switching layout mid-word is exactly the

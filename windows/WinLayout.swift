@@ -6,6 +6,9 @@ import ReLayoutCore
 // keyboard layout (HKL) by probing ToUnicodeEx over every virtual key × modifier
 // combo. Same idea as UCKeyTranslate on macOS — layout-driven, no hand tables.
 //
+// A stroke's key is its scan code, the place on the keyboard. A virtual key is not: the
+// key left of W is VK_Q on Russian and VK_A on French.
+//
 // mods encoding (must match between any two layouts being converted):
 //   0 = none, 1 = Shift, 2 = AltGr (Ctrl+Alt), 3 = Shift+AltGr
 final class WinLayout: AutoLayout {
@@ -14,6 +17,7 @@ final class WinLayout: AutoLayout {
     private(set) var charToStroke: [String: KeyStroke] = [:]
     private(set) var strokeToChar: [KeyStroke: String] = [:]
     private(set) var deadKeys: Set<KeyStroke> = []
+    private var virtualKeys: [UInt16: UINT] = [:]   // by scan code
     private(set) var script = Script.common
 
     private init(_ hkl: HKL) {
@@ -42,6 +46,9 @@ final class WinLayout: AutoLayout {
         let m = GetLocaleInfoEx(&loc, DWORD(0x6f /* LOCALE_SLOCALIZEDLANGUAGENAME */), &disp, Int32(disp.count))
         return m > 1 ? String(decoding: disp.prefix(Int(m - 1)), as: UTF16.self) : id
     }
+
+    /// The virtual key this layout gives the key at `scan`; nil for one that types nothing.
+    func virtualKey(_ scan: UInt16) -> UINT? { virtualKeys[scan] }
 
     // Maps are built once per HKL: ~900 ToUnicodeEx calls each. Both the hook thread
     // and the UI thread ask, so the cache is locked; a layout is built outside the
@@ -118,7 +125,8 @@ final class WinLayout: AutoLayout {
                 guard r != 0 else { continue }   // < 0: a dead key, `buf` has its accent
                 let s = String(decoding: buf.prefix(Int(abs(r))), as: UTF16.self)
                 guard let f = s.unicodeScalars.first, f.value >= 0x20 else { continue }
-                let stroke = KeyStroke(keyCode: UInt16(k.vk), mods: c.idx)
+                let stroke = KeyStroke(keyCode: UInt16(k.scan), mods: c.idx)
+                if virtualKeys[UInt16(k.scan)] == nil { virtualKeys[UInt16(k.scan)] = k.vk }
                 samples.append((stroke, s))
                 if r < 0 { dead.append((stroke, buf[0])) }
             }

@@ -95,7 +95,7 @@ func typeText(_ s: String, in layout: WinLayout) -> Bool {
         }
         // mods: 1 = Shift, 2 = AltGr (Ctrl+Alt), 3 = both — see WinLayout.
         let shift = stroke.mods & 1 != 0, altGr = stroke.mods & 2 != 0
-        let key = Int32(stroke.keyCode)
+        let key = Int32(layout.virtualKey(stroke.keyCode)!)   // sampled together with the stroke
         if altGr { inputs += [strokeEvent(VK_CONTROL, layout), strokeEvent(VK_MENU, layout)] }
         if shift { inputs.append(strokeEvent(VK_SHIFT, layout)) }
         inputs += [strokeEvent(key, layout), strokeEvent(key, layout, up: true)]

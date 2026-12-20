@@ -308,7 +308,7 @@
           <a class="btn primary" id="dlMac" href="https://github.com/vladforfutdinov/reLayout/releases/latest/download/reLayout.dmg"><i class="ph ph-apple-logo"></i>Download for macOS</a>
           <a class="btn" id="dlWin" href="https://github.com/vladforfutdinov/reLayout/releases/latest/download/reLayout-windows-x64-setup.exe"><i class="ph ph-windows-logo"></i>Download for Windows</a>
         </div>
-        <p class="avail"><b>macOS 13+</b>, signed and notarized. <b>Windows 10 and 11</b>, x64 and ARM64.</p>
+        <p class="avail"><b>macOS 12+</b>, Apple silicon and Intel, signed and notarized. <b>Windows 10 and 11</b>, x64 and ARM64.</p>
       </div>
 
       <div class="demo reveal" aria-hidden="true">
@@ -407,9 +407,9 @@
     <div class="edge">
       <div class="row reveal"><i class="ph ph-cursor-text"></i><div><b>Just typed it?</b><p>Nothing selected? The hotkey converts the word you have just typed. It never guesses at text it did not see you type.</p></div></div>
       <div class="row reveal"><i class="ph ph-magnifying-glass"></i><div><b>Switched layout after mistyping?</b><p>It reads the wrong layout from the text itself, not just the active one.</p></div></div>
-      <div class="row reveal"><i class="ph ph-brackets-curly"></i><div><b>Option-layer characters?</b><p>Even ß and æ map to ы and э. It works on key position, not a letter table.</p></div></div>
-      <div class="row reveal"><i class="ph ph-globe-hemisphere-east"></i><div><b>Any script you use?</b><p>Ukrainian, English, anything installed. With three or more layouts, pressing again tries the next one.</p></div></div>
-      <div class="row reveal"><i class="ph ph-lock-key"></i><div><b>In a password field?</b><p>Secure text fields are always left alone, hotkey and auto-correct both.</p></div></div>
+      <div class="row reveal"><i class="ph ph-brackets-curly"></i><div><b>Accents and Option letters?</b><p>Even ß and æ map to ы and э, and a letter typed with an accent key converts too: <code>рфишефсшэщт</code> → habitación, French <code>2сщду</code> → école. Numbers stay numbers.</p></div></div>
+      <div class="row reveal"><i class="ph ph-globe-hemisphere-east"></i><div><b>Any script you use?</b><p>Cyrillic, Latin, Greek, Thai — anything installed. With three or more layouts, pressing again tries the next one.</p></div></div>
+      <div class="row reveal"><i class="ph ph-lock-key"></i><div><b>In a password field?</b><p>Secure text fields are always left alone, hotkey and auto-correct both. On macOS, if an app in the background keeps Secure Input on, the menu-bar icon dims and the menu names that app.</p></div></div>
       <div class="row reveal"><i class="ph ph-terminal-window"></i><div><b>In a terminal, an IDE or a VM?</b><p>Both features start off there — a VM's guest has its own layout. Tick what should work in Apps….</p></div></div>
       <div class="row reveal"><i class="ph ph-arrow-counter-clockwise"></i><div><b>Changed your mind?</b><p>Press the hotkey again before you type or click anything: the next reading, then the original text back.</p></div></div>
       <div class="row reveal"><i class="ph ph-hand-tap"></i><div><b>Want a different hotkey?</b><p>Shift twice is the default. Record a combo, a modifier tap or another tap sequence instead.</p></div></div>
@@ -475,7 +475,7 @@
           </tr>
           <tr>
             <td class="feat">Native, no Electron</td>
-            <td class="us"><span class="val">2 MB</span><small>macOS download</small><span class="val">3.5 MB</span><small>Windows, Swift runtime inside</small></td>
+            <td class="us"><span class="val">2.5 MB</span><small>macOS download, Intel included</small><span class="val">3.5 MB</span><small>Windows, Swift runtime inside</small></td>
             <td><i class="ph ph-minus par"></i><small>varies</small></td>
           </tr>
         </tbody>
@@ -511,7 +511,7 @@
     </div>
     <div class="steps">
       <div class="step reveal"><p>Launch reLayout. It lives in the menu bar as the <svg class="rl-icon" role="img" aria-label="rL"><use href="#rl-glyph"/></svg> icon.</p></div>
-      <div class="step reveal"><p>Grant <b>Accessibility</b> in System Settings, then relaunch.</p></div>
+      <div class="step reveal"><p>Grant <b>Accessibility</b> in System Settings (System Preferences on macOS 12), then relaunch.</p></div>
       <div class="step reveal"><p>Select wrong-layout text, or nothing right after typing a word, and press <b>Shift&nbsp;twice</b>.</p></div>
     </div>
     </div>

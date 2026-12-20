@@ -643,10 +643,17 @@
       { pre: 'я сказав ', from: 'ghbdsn', to: 'привіт', src: 'EN', dst: 'UK' },
       { pre: 'I said ',   from: 'руддщ',  to: 'hello',  src: 'UK', dst: 'EN' },
       { pre: '',          from: 'lzre.',  to: 'дякую',  src: 'EN', dst: 'UK' },
+      { pre: 'una ',      from: 'рфишефсшэщт', to: 'habitación', src: 'RU', dst: 'ES' },
+      { pre: "l'",        from: '2сщду',  to: 'école',  src: 'RU', dst: 'FR' },
+      { pre: '',          from: 'kalhm;era', to: 'καλημέρα', src: 'EN', dst: 'EL' },
+      { pre: '',          from: '9jv',    to: 'ต่อ',    src: 'EN', dst: 'TH' },
     ];
+    // By grapheme, so a Thai tone mark stays on its letter.
+    const graphemes = str => 'Segmenter' in Intl
+      ? [...new Intl.Segmenter().segment(str)].map(g => g.segment) : [...str];
     let timers = [];
     const at = (ms, fn) => timers.push(setTimeout(fn, ms));
-    const letters = (str, cls, flip) => word.replaceChildren(...[...str].map((ch, k) => {
+    const letters = (str, cls, flip) => word.replaceChildren(...graphemes(str).map((ch, k) => {
       const s = document.createElement('span');
       s.className = `ch ${cls}${flip ? ' flip' : ''}`; s.textContent = ch;
       if (flip) s.style.animationDelay = `${k * 55}ms`;

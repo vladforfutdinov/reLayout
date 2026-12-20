@@ -3,18 +3,22 @@
     <channel>
         <title>ReLayout</title>
         <item>
-            <title>1.4.3</title>
-            <pubDate>Thu, 03 Dec 2026 21:43:02 +0000</pubDate>
-            <sparkle:version>539</sparkle:version>
-            <sparkle:shortVersionString>1.4.3</sparkle:shortVersionString>
+            <title>1.5.0</title>
+            <pubDate>Sun, 20 Dec 2026 00:27:47 +0000</pubDate>
+            <sparkle:version>587</sparkle:version>
+            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<h2>What's new in v1.4.3 — macOS</h2>
+            <description><![CDATA[<h2>What's new in v1.5.0 — macOS</h2>
 <ul>
-<li>The hotkey with nothing selected now converts the word you just typed through the keys you pressed, as auto-correct does since 1.4.2 — a letter that sits on two keys of your layout follows the key you typed it on (<code class="notranslate">ґґґ</code> typed on Ukrainian-PC, then the hotkey: <code class="notranslate">```</code>, not <code class="notranslate">¨¨¨</code>).</li>
-<li>A word with a layout switch in the middle (<code class="notranslate">ghj</code> typed before the switch, <code class="notranslate">сто</code> after) is fixed through the keys too, by auto-correct and by the hotkey.</li>
+<li><strong>Thai layouts.</strong> The hotkey now converts between Thai and Latin both ways, tone marks and Thai digits included: <code class="notranslate">9jv</code> → <code class="notranslate">ต่อ</code>, and back when you press it again. The interface is available in Thai too. Thanks to <a href="https://github.com/tomzt">@tomzt</a> for both. Auto-correct does not cover Thai yet.</li>
+<li><strong>More than two writing systems at once.</strong> With, say, English, Russian and Thai enabled, the hotkey picks among all of them instead of treating every layout as either Cyrillic or Latin.</li>
+<li><strong>A letter typed with Option no longer sets off the hotkey.</strong> If your hotkey is a tap of a modifier key and another app kept macOS Secure Input on in the background, typing <code class="notranslate">ы</code> with ⌥S on Ukrainian-PC could trigger it.</li>
+<li><strong>You can see when macOS hides your typing.</strong> While an app in the background keeps Secure Input on, the menu-bar icon dims and the menu names the app that probably holds it and what to do. Auto-correct is paused until it lets go; the hotkey still converts selected text.</li>
+<li>Undoing a fix made after Enter puts the line break back with a real key press, and keeps Shift+Enter as Shift+Enter.</li>
+<li>With the spelling dictionary option on, the first word after launch no longer waits for the dictionary to load; that could take up to a second.</li>
 </ul>]]></description>
-            <link>https://github.com/vladforfutdinov/reLayout/releases/tag/v1.4.3</link><sparkle:informationalUpdate><sparkle:belowVersion>1.3.8</sparkle:belowVersion></sparkle:informationalUpdate><enclosure url="https://github.com/vladforfutdinov/reLayout/releases/download/v1.4.3/reLayout.zip" length="2023738" type="application/octet-stream" sparkle:edSignature="imKgsiLT+7g9Jc6zKSwFTncqsXEk2rlWjBfHGTpc+NCnzDKFtPU6LD0uAa25EJB3OOSJPecENxfBuAnyg6i/Dw=="/>
+            <link>https://github.com/vladforfutdinov/reLayout/releases/tag/v1.5.0</link><sparkle:informationalUpdate><sparkle:belowVersion>1.3.8</sparkle:belowVersion></sparkle:informationalUpdate><enclosure url="https://github.com/vladforfutdinov/reLayout/releases/download/v1.5.0/reLayout.zip" length="2060057" type="application/octet-stream" sparkle:edSignature="fVqo5e3FB3t8Me61lPVsdUj7OOT+AJTvSpbZrFZvPIhX98ww4THps0tU03vsSNwomm9OUDBSHv6jjjoLY0SdDw=="/>
         </item>
     </channel>
 </rss>

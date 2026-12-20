@@ -3,22 +3,19 @@
     <channel>
         <title>ReLayout</title>
         <item>
-            <title>1.5.0</title>
-            <pubDate>Sun, 20 Dec 2026 00:27:47 +0000</pubDate>
-            <sparkle:version>587</sparkle:version>
-            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<h2>What's new in v1.5.0 — macOS</h2>
+            <title>1.6.0</title>
+            <pubDate>Sun, 20 Dec 2026 21:43:34 +0000</pubDate>
+            <sparkle:version>628</sparkle:version>
+            <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h2>What's new in v1.6.0 — macOS</h2>
 <ul>
-<li><strong>Thai layouts.</strong> The hotkey now converts between Thai and Latin both ways, tone marks and Thai digits included: <code class="notranslate">9jv</code> → <code class="notranslate">ต่อ</code>, and back when you press it again. The interface is available in Thai too. Thanks to <a href="https://github.com/tomzt">@tomzt</a> for both. Auto-correct does not cover Thai yet.</li>
-<li><strong>More than two writing systems at once.</strong> With, say, English, Russian and Thai enabled, the hotkey picks among all of them instead of treating every layout as either Cyrillic or Latin.</li>
-<li><strong>A letter typed with Option no longer sets off the hotkey.</strong> If your hotkey is a tap of a modifier key and another app kept macOS Secure Input on in the background, typing <code class="notranslate">ы</code> with ⌥S on Ukrainian-PC could trigger it.</li>
-<li><strong>You can see when macOS hides your typing.</strong> While an app in the background keeps Secure Input on, the menu-bar icon dims and the menu names the app that probably holds it and what to do. Auto-correct is paused until it lets go; the hotkey still converts selected text.</li>
-<li>Undoing a fix made after Enter puts the line break back with a real key press, and keeps Shift+Enter as Shift+Enter.</li>
-<li>With the spelling dictionary option on, the first word after launch no longer waits for the dictionary to load; that could take up to a second.</li>
+<li><strong>Intel Macs and macOS 12 or later.</strong> One download now runs on Apple silicon and Intel, from macOS 12 Monterey. Recent versions were built in a way that needed macOS 26, though they said 13: if reLayout would not open on your Mac, this one will.</li>
+<li><strong>Letters with accents.</strong> A letter typed with an accent key (´ then o) is converted both ways, by the hotkey and by auto-correct: <code class="notranslate">рфишефсшэщт</code> → <code class="notranslate">habitación</code>, and back. Spanish and Portuguese words typed on a Cyrillic layout are now fixed as you type. Greek <code class="notranslate">kalhm;era</code> → <code class="notranslate">καλημέρα</code> works with the hotkey.</li>
+<li><strong>French é, è, ç, à on the digit row.</strong> <code class="notranslate">2сщду</code> → <code class="notranslate">école</code>, <code class="notranslate">в2о0</code> → <code class="notranslate">déjà</code>. Numbers stay numbers: <code class="notranslate">2мг</code>, <code class="notranslate">20</code> and <code class="notranslate">test2</code> are left alone.</li>
+<li><strong>Pressing the hotkey twice in quick succession undoes the conversion.</strong> The second press used to get lost while the first conversion was still being typed.</li>
 </ul>]]></description>
-            <link>https://github.com/vladforfutdinov/reLayout/releases/tag/v1.5.0</link><sparkle:informationalUpdate><sparkle:belowVersion>1.3.8</sparkle:belowVersion></sparkle:informationalUpdate><enclosure url="https://github.com/vladforfutdinov/reLayout/releases/download/v1.5.0/reLayout.zip" length="2060057" type="application/octet-stream" sparkle:edSignature="fVqo5e3FB3t8Me61lPVsdUj7OOT+AJTvSpbZrFZvPIhX98ww4THps0tU03vsSNwomm9OUDBSHv6jjjoLY0SdDw=="/>
+            <link>https://github.com/vladforfutdinov/reLayout/releases/tag/v1.6.0</link><sparkle:informationalUpdate><sparkle:belowVersion>1.3.8</sparkle:belowVersion></sparkle:informationalUpdate><enclosure url="https://github.com/vladforfutdinov/reLayout/releases/download/v1.6.0/reLayout.zip" length="2308905" type="application/octet-stream" sparkle:edSignature="vlihicK2ni7yehvRsAj01RRz6HYAavCrOAtCRkNkVk8qQ2RIHAVsmzSdQJqu8TVxJKazuagp/TzaI+vyLRG4Cw=="/>
         </item>
     </channel>
 </rss>

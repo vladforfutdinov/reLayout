@@ -208,6 +208,11 @@ func runSpanish() -> Int32 {
     let before = layouts()
     guard let es = loadLayout("0000040A"), let russian = loadLayout("00000419") else { say("SKIP  no Spanish or Russian layout"); return 1 }
     latin = es
+    // Windows does not unload the default input language: Spanish takes its place for the pass.
+    var old: HKL?, new: HKL? = es
+    SystemParametersInfoW(0x0059 /* SPI_GETDEFAULTINPUTLANG */, 0, &old, 0)
+    SystemParametersInfoW(0x005A /* SPI_SETDEFAULTINPUTLANG */, 0, &new, 0)
+    cleanup = { SystemParametersInfoW(0x005A, 0, &old, 0) }
     requireFocus()
     select(es)
     before.filter { ![0x040A, 0x0419].contains(lang($0)) }.forEach { UnloadKeyboardLayout($0) }

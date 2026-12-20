@@ -352,7 +352,9 @@ func runSpanish(_ h: Harness, _ ids: [String]) -> Int {
     reset(h, "ab "); type("rfyj'"); hotkey()
     expect(h, "spanish: hotkey on a word ending in an accent key", "ab каноэ", layout: ru)
 
-    reset(h, "ab "); type("gthtdjp'"); hotkey(); hotkey()
+    reset(h, "ab "); type("gthtdjp'"); hotkey()
+    expect(h, "spanish: longer word ending in an accent key", "ab перевозэ", layout: ru)
+    hotkey()
     expect(h, "spanish: its undo, text before it kept", "ab gthtdjp´", layout: es)
 
     reset(h, "ab "); type("ca''o"); hotkey()
@@ -640,7 +642,8 @@ func runScenarios(_ h: Harness) -> Int {
 
     // An app left without letting go of Secure Input is named in the menu until it does.
     expectMenu("Secure Input hint: none while its holder is in front", hint: false)
-    _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/open"), arguments: ["-a", "Finder"])
+    // Not `open -a`: with no Finder window it opens one, which stays after the run.
+    onMain { _ = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate() }
     for _ in 0..<60 where onMain({ NSApp.isActive }) { pause(50) }
     if onMain({ NSApp.isActive }) { failures += 1; print("FAIL  Secure Input hint: Finder did not come to the front") }
     expectMenu("Secure Input hint: shown once the holder is left", hint: true)

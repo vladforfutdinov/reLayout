@@ -323,7 +323,9 @@ final class LayoutPairTests: XCTestCase {
     private func typedWithFrench(_ text: String) -> (run: AutoRun, last: AutoRun.Event) {
         var run = AutoRun(), last = AutoRun.Event.none
         for c in text.map(String.init) {
-            last = run.feed(c, stroke: russianPC.charToStroke[c], mapsToLetter: { mapsToOtherScript($0, cur: russianPC, enabled: [russianPC, french]) })
+            let inNumber = run.inNumber
+            last = run.feed(c, stroke: russianPC.charToStroke[c], mapsToLetter: {
+                mapsToOtherScript($0, cur: russianPC, enabled: [russianPC, french], inNumber: inNumber) })
         }
         return (run, last)
     }
@@ -343,13 +345,7 @@ final class LayoutPairTests: XCTestCase {
     // "32" is a number to its last digit: "32сщкуы" is "32cores", not "3écores".
     func testADigitInsideANumberIsNoLetter() {
         for typed in ["32сщкуы", "12сщкуы", "812сщкуы"] {
-            var run = AutoRun()
-            for c in typed.map(String.init) {
-                let inNumber = run.inNumber
-                _ = run.feed(c, stroke: russianPC.charToStroke[c], mapsToLetter: {
-                    mapsToOtherScript($0, cur: russianPC, enabled: [russianPC, french], inNumber: inNumber) })
-            }
-            XCTAssertEqual(run.hotkeyTarget.text, "сщкуы", typed)
+            XCTAssertEqual(typedWithFrench(typed).run.hotkeyTarget.text, "сщкуы", typed)
         }
         var run = typedWithFrench("3").run
         XCTAssertTrue(run.inNumber)
@@ -359,6 +355,11 @@ final class LayoutPairTests: XCTestCase {
         run.reset()   // a click
         XCTAssertFalse(run.inNumber)
         XCTAssertFalse(typedWithFrench("3 ").run.inNumber)
+        run = typedWithFrench("32").run   // only the 2 is deleted
+        run.backspace(wide: false)
+        XCTAssertTrue(run.inNumber)
+        XCTAssertTrue(typedWithFrench("1.").run.inNumber)
+        XCTAssertFalse(typedWithFrench(".").run.inNumber)
     }
 
     func testNumbersStayNumbersNextToFrench() {
@@ -402,6 +403,9 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertNil(decided("сщ2"))                             // co2
         let spell: Spell = (isWord: { w, _ in w == "tests" }, guesses: { _, _ in ["tests"] })
         XCTAssertNotEqual(decided("2еуыеы", [:], spell), "tests")
+        // The repair's own edit, a doubled letter dropped, must not drop a digit either.
+        XCTAssertNotEqual(decided("22дшеу", [:], (isWord: { w, _ in w == "élite" }, guesses: { _, _ in [] })), "élite")
+        XCTAssertEqual(decided("сд2", ["сд": .convert]), "clé")  // taught by the user
         XCTAssertEqual(decided("200шеуьы"), "200items")
         XCTAssertNil(decided("еуые2"))          // test2, not testé
         XCTAssertNil(decided("2мг"))

@@ -359,6 +359,29 @@ final class LayoutPairTests: XCTestCase {
         }
         XCTAssertTrue(word("ифтыщку", fixed: true))
         XCTAssertFalse(word("20", fixed: false))
+        for number in ["2-0", "2г"] {
+            XCTAssertTrue(word("ифтыщку", fixed: true))
+            XCTAssertFalse(word(number, fixed: false), number)
+        }
+    }
+
+    // With English enabled too, its words next to a number are not French ones.
+    func testANumberNextToAnEnglishWordStaysANumber() throws {
+        let models = try ["ru", "en", "fr"].reduce(into: [String: TrigramModel]()) { m, lang in
+            let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Resources/trigram/\(lang).txt")
+            m[lang] = TrigramModel(text: try String(contentsOf: file, encoding: .utf8))
+        }
+        var ru = russianPC, en = abc, fr = french
+        ru.languageCode = "ru"; en.languageCode = "en"; fr.languageCode = "fr"
+        func decided(_ w: String) -> String? {
+            autoDecision(w, cur: ru, enabled: [ru, en, fr], model: { models[$0] }, learned: { _ in nil }, sameScript: false, spell: nil)?.out
+        }
+        XCTAssertEqual(decided("200шеуьы"), "200items")
+        XCTAssertNil(decided("еуые2"))          // test2, not testé
+        XCTAssertNil(decided("2мг"))
+        XCTAssertEqual(decided("2сщду"), "école")
+        XCTAssertEqual(decided("в2о0"), "déjà")
+        XCTAssertEqual(decided("шеуьы"), "items")
     }
 
     // AZERTY has é on the "2" key: a number typed on Russian stays a number.

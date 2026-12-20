@@ -287,7 +287,10 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = fa
     case vkSpace:  text = " "
     default:       text = typed ?? character(vk, scan, cur)
     }
-    let event = run.feed(text, stroke: keyStroke(vk, shift: shift, altgr: altgr), layout: cur, mapsToLetter: { mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList()) })
+    let event = run.feed(text, stroke: keyStroke(vk, shift: shift, altgr: altgr), layout: cur, mapsToLetter: {
+        // A numpad digit is a digit on every layout.
+        !(0x60...0x69).contains(Int(vk)) && mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList())
+    })
     guard autoEnabled else { return false }   // the run still serves the hotkey
     switch event {
     case .none:

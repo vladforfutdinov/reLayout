@@ -16,6 +16,36 @@ public func autoDecision<L: AutoLayout>(_ w: String, strokes: [KeyStroke?] = [],
                                       learned: (String) -> LearnedVerdict?, sameScript: Bool,
                                       spell: (isWord: SpellCheck, guesses: (String, String) -> [String]?)?)
     -> (target: L, out: String, ambiguous: Bool, repaired: Bool)? {
+    func decide(_ w: String, _ strokes: [KeyStroke?], _ enabled: [L]) -> (target: L, out: String, ambiguous: Bool, repaired: Bool)? {
+        wordDecision(w, strokes: strokes, cur: cur, enabled: enabled, model: model, learned: learned,
+                     sameScript: sameScript, spell: spell)
+    }
+    // Digits at a word's edge are letters on AZERTY ("2сщду" is "école") and digits on the
+    // other layouts ("200шеуьы" is "200items", "еуые2" is "test2").
+    func isDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
+    func typesLetter(_ l: L) -> Bool { w.contains { digitTypesLetter($0, src: cur, dst: l) } }
+    let head = w.prefix(while: isDigit), tail = w.reversed().prefix(while: isDigit).count
+    let body = String(w.dropFirst(head.count).dropLast(tail))
+    guard head.count + tail > 0, !body.isEmpty, enabled.contains(where: typesLetter) else { return decide(w, strokes, enabled) }
+    let whole = decide(w, strokes, enabled.filter { $0.script == cur.script || typesLetter($0) })
+    guard wordBody(body) >= 3,
+          let plain = decide(body, Array(strokes.dropFirst(head.count).prefix(body.count)), enabled.filter { !typesLetter($0) })
+    else { return whole }
+    func score(_ d: (target: L, out: String, ambiguous: Bool, repaired: Bool)) -> Float {
+        d.target.languageCode.flatMap(model)?.score(d.out) ?? -.infinity
+    }
+    // No French word starts with two of é è ç à: "20" before a word is a number.
+    let margin = tail > 0 ? autoNumberAfterMargin : autoNumberBeforeMargin
+    if let whole, head.count < 2, score(whole) > score(plain) + margin { return whole }
+    // A word with a number after it was never corrected: which of the two is wrong is not known.
+    return tail > 0 ? nil : (plain.target, head + plain.out, plain.ambiguous, plain.repaired)
+}
+
+private func wordDecision<L: AutoLayout>(_ w: String, strokes: [KeyStroke?], cur: L, enabled: [L],
+                                         model: (String) -> TrigramModel?,
+                                         learned: (String) -> LearnedVerdict?, sameScript: Bool,
+                                         spell: (isWord: SpellCheck, guesses: (String, String) -> [String]?)?)
+    -> (target: L, out: String, ambiguous: Bool, repaired: Bool)? {
     let d = decideAutoTarget(w, cur: cur, enabled: enabled, model: model, learned: learned, sameScript: sameScript,
                              strokes: strokes)
     guard let spell else { return d.map { ($0.target, $0.out, $0.ambiguous, false) } }

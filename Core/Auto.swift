@@ -24,6 +24,11 @@ public let autoPunctPlausible: Float = -3.6
 // on 12 one-Latin + one-Cyrillic pairs, frequency-weighted: recall -0.06 points
 // at most, uk/ru leaks 0.54% -> 0.14%, English on de/fr/es/pl/pt 3.05% -> 0.13%.
 public let autoPlausible: Float = -4.0
+// How much better than English with a number a French word must read when é è ç à are at
+// its edge (`autoDecision`): "école" against "2cole", "testé" against "test2". Measured
+// 2026-12-20 on ru + en + fr: French kept 83% and 72%, English made French 1.2% and 0.4%.
+let autoNumberBeforeMargin: Float = -0.25
+let autoNumberAfterMargin: Float = 0.25
 // A 3-letter word both of whose readings score at least this is two real words
 // on the same keys ("рук" / "her", "цру" / "whe"): it waits for a neighbour like
 // a 1-2 letter word. Measured 2026-10-14 on Leipzig news sentences, 6 pairs:

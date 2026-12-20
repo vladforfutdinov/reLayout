@@ -79,7 +79,7 @@ Architecture, the Windows port and diagnostics: [ARCHITECTURE.md](docs/ARCHITECT
 
 ## Credits
 
-UI in 12 languages. Auto-correct models are built from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (content CC BY-SA 4.0, from OpenSubtitles), with the Ukrainian list filtered through [dict_uk](https://github.com/brown-uk/dict_uk); only derived statistics ship, under the same CC BY-SA 4.0 ([`Resources/trigram/NOTICE`](Resources/trigram/NOTICE)). Updates via [Sparkle](https://sparkle-project.org) (MIT). The Windows build bundles the Swift runtime (Apache 2.0, [license](packaging/windows/LICENSE-Swift.txt)). Settings → Credits shows these notices on macOS; on Windows they ship as files next to the exe.
+UI in 13 languages. Auto-correct models are built from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (content CC BY-SA 4.0, from OpenSubtitles), with the Ukrainian list filtered through [dict_uk](https://github.com/brown-uk/dict_uk); only derived statistics ship, under the same CC BY-SA 4.0 ([`Resources/trigram/NOTICE`](Resources/trigram/NOTICE)). Updates via [Sparkle](https://sparkle-project.org) (MIT). The Windows build bundles the Swift runtime (Apache 2.0, [license](packaging/windows/LICENSE-Swift.txt)). Settings → Credits shows these notices on macOS; on Windows they ship as files next to the exe.
 
 ## License
 

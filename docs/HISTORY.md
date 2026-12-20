@@ -4,6 +4,14 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## v1.5.0 released
+
+- Tag `v1.5.0` on `1f0f45d` (notes `docs/release-notes/v1.5.0.md`, `-windows.md`); `main` pushed, `origin/main` = `1f0f45d`. Minor version: Thai layouts (PR #4–#6 by tomzt) and any mix of writing systems are new. Gate: `run-tests.sh` 45 passed, `swift test` 206 passed, e2e on both VMs (results in the block below).
+- First release through the hardened CI, so `build` was run by hand on `main` before the tag, without publishing: green on macOS, Windows x64 (Swift 6.1) and arm64. The tag run is green too, `attach-windows` included (its first real run).
+- Checked after: the Release has dmg, zip, setup and portable exe for x64 and arm64, both notes in the body; notarization accepted and stapled; the live feed serves 1.5.0, signed, with the macOS notes only; the Homebrew cask has 1.5.0 and the dmg's checksum.
+- Docs synced before the tag: README says 13 UI languages.
+- Not tested: the update from 1.4.3 through Sparkle by hand, the Windows installer on a clean machine, x64 Windows beyond the CI build.
+
 ## After v1.4.3 — Windows caught up with macOS: Shift+Enter, held modifiers, bare-letter hotkeys
 
 - Found by comparing the two apps for rules that could move to `Core/`. Little was left to move; three places had drifted instead, all on Windows.

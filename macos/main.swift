@@ -1385,6 +1385,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
 
         let cb = makeCheckbox(L("settings.openAtLogin"), #selector(toggleLogin), on: loginEnabled())
         loginCheckbox = cb
+        if #unavailable(macOS 13.0) { cb.isHidden = true }   // SMAppService is 13+
 
         // language picker: "System Default" + bundled languages; tag 0 = system, n = Loc.languages[n-1]
         let langPopup = NSPopUpButton(frame: .zero, pullsDown: false)

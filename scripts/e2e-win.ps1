@@ -97,3 +97,4 @@ try {
     if ($running) { Start-Sleep -Seconds 1; schtasks /delete /tn 'relayout-e2e-restore' /f 2>$null | Out-Null }
 }
 if ($failed) { exit 1 }
+exit 0   # not the last cleanup command's code: deleting a task that was never made gives 1

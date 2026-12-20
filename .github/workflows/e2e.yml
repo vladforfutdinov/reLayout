@@ -12,8 +12,12 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-latest
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, macos-26-intel]   # Apple silicon, then the real Intel Macs
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     continue-on-error: true
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -32,8 +36,14 @@ jobs:
         # The harness needs ABC or U.S. plus Russian or Ukrainian.
         run: swift scripts/e2e/enable-layouts.swift com.apple.keylayout.ABC com.apple.keylayout.Russian com.apple.keylayout.Ukrainian-PC
 
+      - name: Unit tests
+        run: ./scripts/run-tests.sh
+
       - name: Build the dev app
-        run: RELAYOUT_DEV=1 RELAYOUT_DEBUG=1 ./scripts/build.sh
+        # Universal, as a release is: each machine runs its own half.
+        run: |
+          RELAYOUT_DEV=1 RELAYOUT_DEBUG=1 RELAYOUT_ARCHS="arm64 x86_64" ./scripts/build.sh
+          file "dist/ReLayout (dev).app/Contents/MacOS/ReLayout"
 
       - name: Grant the app Accessibility
         # The event tap needs it and there is no one to click the prompt; the
@@ -42,6 +52,10 @@ jobs:
 
       - name: e2e
         run: ./scripts/e2e.sh
+
+      - name: e2e, French layout
+        if: always()
+        run: RELAYOUT_E2E_FRENCH=1 ./scripts/e2e.sh
 
       - name: App trace
         if: always()
@@ -90,3 +104,8 @@ jobs:
       - name: e2e
         shell: pwsh
         run: ./scripts/e2e-win.ps1 -Trace
+
+      - name: e2e, French layout
+        if: always()
+        shell: pwsh
+        run: ./scripts/e2e-win.ps1 -French -Trace

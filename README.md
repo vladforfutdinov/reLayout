@@ -10,13 +10,13 @@ Typed `ghbdsn` instead of `привіт`? Press the hotkey — the word you just
 
 ## Install
 
-**macOS:**
+**macOS** (12 Monterey or later, Apple silicon or Intel):
 
 ```sh
 brew install --cask vladforfutdinov/relayout/relayout
 ```
 
-or download `reLayout.dmg` from the [latest release](https://github.com/vladforfutdinov/reLayout/releases/latest) and drag it to Applications (signed and notarized). On first launch, grant **Accessibility**: System Settings → Privacy & Security → Accessibility → enable reLayout → relaunch.
+or download `reLayout.dmg` from the [latest release](https://github.com/vladforfutdinov/reLayout/releases/latest) and drag it to Applications (signed and notarized). On first launch, grant **Accessibility**: System Settings → Privacy & Security → Accessibility (on macOS 12: System Preferences → Security & Privacy → Privacy) → enable reLayout → relaunch.
 
 **Windows:** each release has an installer (`reLayout-windows-<arch>-setup.exe`) and a portable `.exe` for x64 and arm64. They aren't code-signed yet, so SmartScreen asks once ("More info" → "Run anyway"). No auto-update yet — download a newer release to upgrade.
 
@@ -58,7 +58,7 @@ How it decides: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Build from source
 
-**macOS** — requires only the Command Line Tools (they include Swift; full Xcode works too). The app runs on macOS 13+; no Xcode project and no dependencies, `build.sh` calls `swiftc` directly.
+**macOS** — requires only the Command Line Tools (they include Swift; full Xcode works too). The app runs on macOS 12+; no Xcode project and no dependencies, `build.sh` calls `swiftc` directly.
 
 ```sh
 xcode-select --install   # one-time: Command Line Tools

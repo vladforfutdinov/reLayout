@@ -4,6 +4,20 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.5.0 — one macOS build for Intel and Apple silicon, from macOS 12
+
+- Owner's reason: the app is small and light (17 MB of memory, no CPU when idle), so it suits second-hand Macs, and those are Intel. macOS 12 takes Macs from 2015, 13 from 2017 (Apple's lists). Lower than 12 is closed by Sparkle 2.10.
+- One universal file, not two: a second download would save about 0.7 MB, and the appcast can mark an update "Apple silicon only" but has no mark for Intel, so two builds would need two feeds.
+- The code needed no change for 12 except hiding "Open at login" there (`SMAppService` is 13+).
+- Sparkle without headers and XPC services (its docs allow that outside a sandbox): the app is 5.8 MB, the zip 2.46 MB; 1.5.0, Apple silicon only, is 5.2 and 2.06. Other Sparkle languages stay, 0.24 MB in all.
+- The update was tried in the macOS 27.3 VM with a test key and a local feed: a build with the whole Sparkle to a trimmed one, and a trimmed one to the next, where the trimmed Sparkle does the installing. Both installed, kept a valid signature and started.
+- Real Intel, on GitHub (`e2e.yml` now runs `macos-15-intel` and `macos-26-intel` next to `macos-latest`): macOS 15.8.3 and 26.7.3, unit tests 55, plain 50 and French 19 on each, the universal file running its Intel half. An Intel macOS 12 cannot be had here: on Apple silicon it would be full emulation, slower than Rosetta and no more real.
+- macOS 27.3 VM with the same build: plain 50, French 19.
+- `e2e-win.ps1` ended a green run with the code of its last cleanup command (1), which GitHub took for a failure; it exits 0 now.
+- macOS 12 VM (12.6.1, updated itself to 12.7.6 on the way): the release's two halves start (Intel under Rosetta); Sparkle updates from the whole Sparkle and from the trimmed one; e2e on both halves, plain 50, Spanish 18, French 19, Thai 22. The app built here, the tools never installed there.
+- Two things of the e2e itself on 12: the menu's items are readable over Accessibility only while it is open, so the Secure Input check also reads the icon's tooltip; and the test could not bring Finder forward, so it steps back itself (`NSApp.hide`), which leaves no Finder window anywhere.
+- An update check run from an SSH session on 12.6.1 never asked the feed; the same check in the GUI session did. Not followed further: the system updated in between.
+
 ## After v1.5.0 — macOS: releases needed macOS 26, not 13
 
 - `build.sh` gave swiftc no `-target`, so the binary asked for the macOS of the machine that built it. The released 1.5.0 has `minos 26.0` (read from the installed app), while `Info.plist` and the cask promise 13: it does not open on 13–15. CI ran on a macOS 26 image for v1.3.14, v1.4.0, v1.4.3 and v1.5.0 (run logs); earlier releases not checked.

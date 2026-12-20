@@ -145,7 +145,10 @@ echo "version: $VERSION (short $SHORT, build $BUILD) — $DISPLAY_NAME [$BUNDLE_
 
 # Without a target swiftc builds for the macOS it runs on, and the app opens on nothing older.
 MIN_MACOS=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' macos/Info.plist)
-SWIFT_FLAGS=(-O -parse-as-library -target "$(uname -m)-apple-macosx$MIN_MACOS")
+SWIFT_FLAGS=(-O -parse-as-library)
+# A release runs on Apple silicon and Intel; a dev build only on this Mac's processor.
+if [ "$IS_RELEASE" = "1" ]; then ARCHS="arm64 x86_64"; else ARCHS="$(uname -m)"; fi
+ARCHS="${RELAYOUT_ARCHS:-$ARCHS}"
 # RELAYOUT_DEBUG=1 -> dbg() writes a trace to /tmp/relayout.log (see dbg in main.swift)
 [ "${RELAYOUT_DEBUG:-0}" = "1" ] && SWIFT_FLAGS+=(-D DEBUG)
 LINK_FLAGS=(-framework Cocoa -framework Carbon)
@@ -173,13 +176,23 @@ if [ "${WITH_SPARKLE:-0}" = "1" ]; then
     tar -xJf "$SPARKLE_TAR" -C "$SPARKLE_DIR"
     mkdir -p "$APP/Contents/Frameworks"
     cp -R "$SPARKLE_DIR/Sparkle.framework" "$APP/Contents/Frameworks/"
+    # Not needed at run time: the headers, and the XPC services, which only a sandboxed app
+    # uses (sparkle-project.org/documentation/sandboxing).
+    for extra in Headers PrivateHeaders Modules XPCServices; do
+        rm -rf "$APP/Contents/Frameworks/Sparkle.framework/$extra" "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/$extra"
+    done
     cp "$SPARKLE_DIR/LICENSE" "$APP/Contents/Resources/Sparkle-LICENSE.txt"   # MIT/BSD notices, shown in Settings → Credits
     SWIFT_FLAGS+=(-D SPARKLE)
     LINK_FLAGS+=(-F "$SPARKLE_DIR" -framework Sparkle
                  -Xlinker -rpath -Xlinker @executable_path/../Frameworks)
 fi
 
-swiftc "${SWIFT_FLAGS[@]}" -o "$APP/Contents/MacOS/ReLayout" macos/main.swift Core/*.swift "${LINK_FLAGS[@]}"
+SLICES="$(mktemp -d)"
+trap 'rm -rf "$SLICES"' EXIT
+for arch in $ARCHS; do
+    swiftc "${SWIFT_FLAGS[@]}" -target "$arch-apple-macosx$MIN_MACOS" -o "$SLICES/$arch" macos/main.swift Core/*.swift "${LINK_FLAGS[@]}"
+done
+lipo -create "$SLICES"/* -output "$APP/Contents/MacOS/ReLayout"
 
 # Signing, in precedence order:
 #   1. SIGN_IDENTITY set (CI / release) -> Developer ID Application + Hardened

@@ -7,7 +7,8 @@
 # -Trace: also turn on the dev build's key log; print what the app did, and the log on failure.
 # -Spell: run with the spell-check option on, plus the scenarios only it decides.
 # -Thai: the Thai pass instead (en-US + Thai Kedmanee alone for its duration).
-param([switch]$Trace, [switch]$Spell, [switch]$Thai)
+# -Spanish: the dead-key pass instead (Spanish + Russian alone for its duration).
+param([switch]$Trace, [switch]$Spell, [switch]$Thai, [switch]$Spanish)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Set-Location (Split-Path $PSScriptRoot)
@@ -63,7 +64,7 @@ try {
     if (-not (Get-Process ReLayoutWin -ErrorAction SilentlyContinue)) { throw 'ReLayoutWin did not start' }
     Start-Sleep -Seconds 2
     Remove-Item $log -ErrorAction SilentlyContinue
-    $mode = if ($Thai) { ' thai' } elseif ($Spell) { ' spell' } else { '' }
+    $mode = if ($Thai) { ' thai' } elseif ($Spanish) { ' spanish' } elseif ($Spell) { ' spell' } else { '' }
     Start-Interactive 'relayout-e2e' "`"$harness`"$mode > `"$log`" 2>&1"
 
     $deadline = (Get-Date).AddSeconds(360)
@@ -85,8 +86,8 @@ try {
     Remove-Item $keyLog -ErrorAction SilentlyContinue   # it holds keystrokes
     & reg delete $prefs /f 2>$null | Out-Null
     if ($hadPrefs) { & reg import $backup 2>$null | Out-Null; Remove-Item $backup }
-    if ($Thai) {
-        # The Thai pass swapped the session's loaded layouts: load the user's own list again.
+    if ($Thai -or $Spanish) {
+        # The pass swapped the session's loaded layouts: load the user's own list again.
         Start-Interactive 'relayout-e2e-layouts' 'powershell -NoProfile -Command "Set-WinUserLanguageList (Get-WinUserLanguageList) -Force"'
         Start-Sleep -Seconds 4
     }

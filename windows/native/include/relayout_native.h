@@ -54,6 +54,11 @@ int32_t relayout_add_check_image(void *images, void *button, int32_t checked);
 int32_t relayout_https_get(const uint16_t *host, const uint16_t *path,
                            uint8_t *buf, int32_t cap);
 
+/// The characters the keyboard layout `hkl` composes with its dead keys, as triples of
+/// UTF-16 units in `out`: the accent, the letter typed after it, the result. `cap` is
+/// the room in triples. Returns their number, 0 for a layout without dead keys.
+int32_t relayout_dead_pairs(void *hkl, uint16_t *out, int32_t cap);
+
 /// Whether the system spell checker has a dictionary for `lang`, a 2-letter code
 /// ("ru"; "en" also matches an "en-US" dictionary). Returns 1 or 0.
 int32_t relayout_spell_supported(const uint16_t *lang);

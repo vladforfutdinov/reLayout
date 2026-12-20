@@ -293,25 +293,96 @@ func runPerf(_ h: Harness, _ n: Int) -> Int {
     return 0
 }
 
-/// The hotkey with ABC and Thai as the only layouts (RELAYOUT_E2E_THAI). The other
-/// enabled layouts are switched off for the pass and back on after it.
-func runThai(_ h: Harness, _ ids: [String]) -> Int {
-    let thai = "com.apple.keylayout.Thai"
-    let others = ids.filter { $0 != latin && $0 != thai }
+/// Leaves two layouts enabled until `cleanup`, which puts the ones in `ids` back.
+func enableOnly(_ a: String, _ b: String, insteadOf ids: [String]) -> Bool {
+    let back = latin, keep = [a, b]
     func enable(_ id: String, _ on: Bool) {
         onMain {
             _ = enabledLayouts(installed: true).first { $0.id == id }
                 .map { on ? TISEnableInputSource($0.source) : TISDisableInputSource($0.source) }
         }
     }
-    select(latin)
-    enable(thai, true); others.forEach { enable($0, false) }
-    cleanup = { others.forEach { enable($0, true) }; enable(thai, false); select(latin) }
-    defer { cleanup() }
+    keep.forEach { enable($0, true) }
+    select(a)
+    ids.filter { !keep.contains($0) }.forEach { enable($0, false) }
+    cleanup = {
+        ids.forEach { enable($0, true) }
+        select(back)
+        keep.filter { !ids.contains($0) }.forEach { enable($0, false) }
+    }
     pause(800)   // the app re-reads its layouts on the system's notification
     let now = onMain { enabledLayouts().map(\.id) }
-    guard Set(now) == [latin, thai] else { print("SKIP  could not get \(latin) + Thai alone; have \(now)"); return 1 }
-    print("using \(latin) + \(thai)")
+    guard Set(now) == Set(keep) else { print("SKIP  could not get \(a) + \(b) alone; have \(now)"); return false }
+    print("using \(a) + \(b)")
+    return true
+}
+
+/// Letters typed with a dead key (´ then o), with Spanish and Russian as the only
+/// layouts (RELAYOUT_E2E_SPANISH). Both put ´ / э on the ' key.
+func runSpanish(_ h: Harness, _ ids: [String]) -> Int {
+    let es = "com.apple.keylayout.Spanish-ISO", ru = "com.apple.keylayout.Russian"
+    defer { cleanup() }
+    guard enableOnly(es, ru, insteadOf: ids) else { return 1 }
+    latin = es
+
+    reset(h); select(ru); type("habitaci'on ")
+    expect(h, "spanish: accented word is fixed", "habitación ", layout: es)
+    hotkey()
+    expect(h, "spanish: its undo", "рфишефсшэщт ", layout: ru)
+
+    reset(h, "ab "); select(ru); type("canci'on"); hotkey()
+    expect(h, "spanish: hotkey, text before it kept", "ab canción", layout: es)
+    hotkey()
+    expect(h, "spanish: its undo, text before it kept", "ab сфтсшэщт", layout: ru)
+
+    reset(h, "ab "); type("habitaci'on"); hotkey()
+    expect(h, "spanish: ó typed with two keys is one character", "ab рфишефсшэщт", layout: ru)
+    hotkey()
+    expect(h, "spanish: and its undo", "ab habitación", layout: es)
+
+    reset(h, "ab "); type("coraz'o\u{8}'on"); hotkey()
+    expect(h, "spanish: Backspace takes ó whole", "ab сщкфяэщт", layout: ru)
+
+    reset(h, "ab "); type("ho'\u{8}la"); hotkey()
+    expect(h, "spanish: Backspace takes a waiting accent", "ab рщдф", layout: ru)
+
+    reset(h, "x "); type("a' "); hotkey()
+    expect(h, "spanish: nothing is erased over a released accent", "x a´", layout: es, settle: 700)
+
+    reset(h, "ab "); type("rfyj'"); hotkey()
+    expect(h, "spanish: hotkey on a word ending in an accent key", "ab каноэ", layout: ru)
+
+    reset(h, "ab "); type("gthtdjp'"); hotkey()
+    expect(h, "spanish: longer word ending in an accent key", "ab перевозэ", layout: ru)
+    hotkey()
+    expect(h, "spanish: its undo, text before it kept", "ab gthtdjp´", layout: es)
+
+    reset(h, "ab "); type("ca''o"); hotkey()
+    expect(h, "spanish: nothing is erased after two accents", "ab ca´ó", settle: 700)
+
+    reset(h); type("gthtdjl ")
+    expect(h, "spanish: Russian word typed on Spanish is fixed", "перевод ", layout: ru)
+
+    reset(h); type("tambi'en ")
+    expect(h, "spanish: right word stays", "también ", layout: es, settle: 700)
+
+    reset(h); select(ru); type("situaci'on est'a ")
+    expect(h, "spanish: an accent typed during a fix", "situación está ", layout: es)
+
+    reset(h, "habitación", selectAll: true); hotkey()
+    expect(h, "spanish: selection converts", "рфишефсшэщт", layout: ru)
+    hotkey()
+    expect(h, "spanish: selection pressed again goes back", "habitación", layout: es)
+
+    print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
+    return failures
+}
+
+/// The hotkey with ABC and Thai as the only layouts (RELAYOUT_E2E_THAI).
+func runThai(_ h: Harness, _ ids: [String]) -> Int {
+    let thai = "com.apple.keylayout.Thai"
+    defer { cleanup() }
+    guard enableOnly(latin, thai, insteadOf: ids) else { return 1 }
 
     reset(h); type("9jv"); hotkey()
     expect(h, "thai: typed 9jv becomes its Thai word", "ต่อ", layout: thai)
@@ -380,10 +451,11 @@ func runScenarios(_ h: Harness) -> Int {
     requireFocus(h)
     pause(300)
     let ids = onMain { enabledLayouts().map(\.id) }
-    if ProcessInfo.processInfo.environment["RELAYOUT_E2E_THAI"].map({ !$0.isEmpty }) ?? false,
-       let l = ids.first(where: { ["com.apple.keylayout.ABC", "com.apple.keylayout.US"].contains($0) }) {
+    func asked(_ name: String) -> Bool { ProcessInfo.processInfo.environment[name].map { !$0.isEmpty } ?? false }
+    if let l = ids.first(where: { ["com.apple.keylayout.ABC", "com.apple.keylayout.US"].contains($0) }) {
         latin = l
-        return runThai(h, ids)
+        if asked("RELAYOUT_E2E_THAI") { return runThai(h, ids) }
+        if asked("RELAYOUT_E2E_SPANISH") { return runSpanish(h, ids) }
     }
     guard let l = ids.first(where: { ["com.apple.keylayout.ABC", "com.apple.keylayout.US"].contains($0) }),
           let c = ids.first(where: { $0.contains("Russian") || $0.contains("Ukrainian") }) else {
@@ -570,7 +642,8 @@ func runScenarios(_ h: Harness) -> Int {
 
     // An app left without letting go of Secure Input is named in the menu until it does.
     expectMenu("Secure Input hint: none while its holder is in front", hint: false)
-    _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/open"), arguments: ["-a", "Finder"])
+    // Not `open -a`: with no Finder window it opens one, which stays after the run.
+    onMain { _ = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate() }
     for _ in 0..<60 where onMain({ NSApp.isActive }) { pause(50) }
     if onMain({ NSApp.isActive }) { failures += 1; print("FAIL  Secure Input hint: Finder did not come to the front") }
     expectMenu("Secure Input hint: shown once the holder is left", hint: true)

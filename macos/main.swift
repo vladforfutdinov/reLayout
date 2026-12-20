@@ -161,6 +161,7 @@ final class Layout: AutoLayout {
     let source: TISInputSource
     private(set) var charToStroke: [String: KeyStroke] = [:]
     private(set) var strokeToChar: [KeyStroke: String] = [:]
+    private(set) var deadKeys: Set<KeyStroke> = []
     private(set) var script = Script.common
 
     var name: String {
@@ -195,25 +196,39 @@ final class Layout: AutoLayout {
         ]
         let opts = OptionBits(1 << kUCKeyTranslateNoDeadKeysBit) // resolve dead keys to standalone glyph
 
-        var samples: [(stroke: KeyStroke, text: String)] = []
+        var samples: [(stroke: KeyStroke, text: String)] = [], pairs = samples
         data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             guard let base = raw.baseAddress else { return }
             let layoutPtr = base.assumingMemoryBound(to: UCKeyboardLayout.self)
+            /// What a key types after the dead key that left `state` (0: none), which it updates.
+            func translate(_ key: KeyStroke, _ state: inout UInt32, _ opts: OptionBits) -> String? {
+                var buf = [UniChar](repeating: 0, count: 8), len = 0
+                let st = UCKeyTranslate(layoutPtr, key.keyCode, UInt16(kUCKeyActionDown), key.mods, kbType,
+                                        opts, &state, buf.count, &len, &buf)
+                guard st == noErr, len > 0 else { return nil }
+                let s = String(utf16CodeUnits: buf, count: len)
+                return s.unicodeScalars.first!.value >= 0x20 ? s : nil   // no control characters
+            }
+            var dead: [(key: KeyStroke, state: UInt32)] = []
             for kc in UInt16(0)..<UInt16(128) {
                 for m in modsList {
-                    var deadState: UInt32 = 0
-                    var buf = [UniChar](repeating: 0, count: 8)
-                    var len = 0
-                    let st = UCKeyTranslate(layoutPtr, kc, UInt16(kUCKeyActionDown), m, kbType,
-                                            opts, &deadState, buf.count, &len, &buf)
-                    guard st == noErr, len > 0 else { continue }
-                    let s = String(utf16CodeUnits: buf, count: len)
-                    guard let f = s.unicodeScalars.first, f.value >= 0x20 else { continue } // skip control chars
-                    samples.append((KeyStroke(keyCode: kc, mods: m), s))
+                    let key = KeyStroke(keyCode: kc, mods: m)
+                    var none: UInt32 = 0, state: UInt32 = 0
+                    guard let s = translate(key, &none, opts) else { continue }
+                    samples.append((key, s))
+                    // The state's high half is not zero after a composed character.
+                    if translate(key, &state, 0) == nil, state & 0xFFFF != 0 { dead.append((key, state & 0xFFFF)) }
+                }
+            }
+            for d in dead {
+                for sample in samples {
+                    var state = d.state
+                    if let s = translate(sample.stroke, &state, 0) { pairs.append((sample.stroke.after(d.key), s)) }
                 }
             }
         }
-        (charToStroke, strokeToChar) = layoutTables(samples)
+        (charToStroke, strokeToChar) = layoutTables(samples, pairs: pairs)
+        deadKeys = Set(strokeToChar.keys.compactMap(\.dead))
         if charToStroke.isEmpty { return nil }
         script = layoutScript(strokeToChar)
     }
@@ -2317,6 +2332,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // Main-thread-only state: the tap callback runs on the main run loop and the
     // worker hands completion back with DispatchQueue.main.async.
     fileprivate var autoPending = 0     // retypes in flight (auto-correct or hotkey)
+    private var replayedDead = false    // the last key replayed was a dead key
     // Keys swallowed while retyping (engine `KeyGate`): what they typed, Shift/Option, and the layout then.
     fileprivate var gate = KeyGate<(s: String, code: UInt16, flags: CGEventFlags, layout: String)>()
     fileprivate var dbgLastCode: Int64 = -1
@@ -2570,9 +2586,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         endUndoWindow()
         dbg("feed \(s.debugDescription) buf=\(autoRun.word.debugDescription) "
             + "app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")")
-        let stroke = KeyStroke(keyCode: code, mods: (flags.contains(.maskShift) ? UInt32(shiftKey) >> 8 : 0)
-                                                  | (flags.contains(.maskAlternate) ? UInt32(optionKey) >> 8 : 0))
-        let event = autoRun.feed(s, stroke: stroke, mapsToLetter: { self.mapsToLetter($0) })
+        let cur = Layout.enabledList().first { $0.id == currentSourceID() }
+        let event = autoRun.feed(s, stroke: keyStroke(code, flags), layout: cur, mapsToLetter: { self.mapsToLetter($0) })
         guard autoMode else { return false }   // the buffer still serves the hotkey
         switch event {
         case .none:
@@ -2765,7 +2780,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
 #endif
         autoPending -= 1
         guard autoPending == 0 else { return }
-        guard !gate.held.isEmpty else { gate.open(); return }
+        guard !gate.held.isEmpty else { gate.open(); replayedDead = false; return }
         autoPending += 1
         let enabled = Layout.enabledList()
         let cur = enabled.first { $0.id == currentSourceID() }
@@ -2781,8 +2796,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             if k.s == "\r" || k.s == "\n" {
                 // No Return follow-up here: its "before" read would race this very key.
                 autoRun.reset()
-            } else if autoFeed(k.s, code: k.code, flags: k.flags) { break }
-            worker.async { self.typeKey(k.s, flags: k.flags) }
+            } else if autoFeed(k.s, code: k.code, flags: k.flags) { replayedDead = false; break }
+            // A dead key and the key after it go out as keys, not as text: the app composes
+            // them, also when the second one is still to be typed.
+            let dead = cur?.deadKeys.contains(keyStroke(k.code, k.flags)) == true, asKey = dead || replayedDead
+            replayedDead = dead
+            worker.async { asKey ? self.postKey(CGKeyCode(k.code), k.flags) : self.typeKey(k.s, flags: k.flags) }
         }
         worker.async { DispatchQueue.main.async { self.finishCorrection() } }
     }
@@ -2862,6 +2881,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         let kc = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         guard let c = cur.strokeToChar[KeyStroke(keyCode: kc, mods: mods)] else { return nil }
         return event.flags.contains(.maskAlphaShift) ? c.uppercased() : c
+    }
+
+    /// A key with its Shift and Option, in `Layout`'s stroke encoding.
+    private func keyStroke(_ code: UInt16, _ flags: CGEventFlags) -> KeyStroke {
+        KeyStroke(keyCode: code, mods: (flags.contains(.maskShift) ? UInt32(shiftKey) >> 8 : 0)
+                                     | (flags.contains(.maskAlternate) ? UInt32(optionKey) >> 8 : 0))
     }
 
     private func currentSourceID() -> String {

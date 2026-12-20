@@ -15,7 +15,7 @@ let scans: [Character: WORD] = [
     "p": 0x19, "[": 0x1A, "a": 0x1E, "s": 0x1F, "d": 0x20, "f": 0x21, "g": 0x22, "h": 0x23, "j": 0x24,
     "k": 0x25, "l": 0x26, ";": 0x27, "'": 0x28, "z": 0x2C, "x": 0x2D, "c": 0x2E, "v": 0x2F, "b": 0x30,
     "n": 0x31, "m": 0x32, ",": 0x33, ".": 0x34, " ": 0x39, "\t": 0x0F, "\r": 0x1C,
-    "1": 0x02, "2": 0x03, "9": 0x0A, "\u{8}": 0x0E,
+    "1": 0x02, "2": 0x03, "3": 0x04, "9": 0x0A, "0": 0x0B, "\u{8}": 0x0E,
 ]
 /// Typed with Shift: the key it is on.
 let shifted: [Character: Character] = ["!": "1"]
@@ -201,28 +201,88 @@ func loadLayout(_ klid: String) -> HKL? {
     klid.withCString(encodedAs: UTF16.self) { LoadKeyboardLayoutW($0, 0) }
 }
 
-/// Letters typed with a dead key (´ then o), with Spanish and Russian as the only layouts
-/// (argument `spanish`). Both put ´ / э on the ' key. The layouts come back as after `runThai`.
-func runSpanish() -> Int32 {
+/// Leaves the layout `klid` and Russian alone for a pass; `latin` becomes the first.
+/// The layouts come back as after `runThai`.
+func onlyWithRussian(_ klid: String, _ id: Int, _ name: String) -> (HKL, HKL)? {
     pause(500)
     let before = layouts()
-    guard let es = loadLayout("0000040A"), let russian = loadLayout("00000419") else { say("SKIP  no Spanish or Russian layout"); return 1 }
-    latin = es
-    // Windows does not unload the default input language: Spanish takes its place for the pass.
-    var old: HKL?, new: HKL? = es
+    guard let own = loadLayout(klid), let russian = loadLayout("00000419") else { say("SKIP  no \(name) or Russian layout"); return nil }
+    latin = own
+    // Windows does not unload the default input language: this one takes its place for the pass.
+    var old: HKL?, new: HKL? = own
     SystemParametersInfoW(0x0059 /* SPI_GETDEFAULTINPUTLANG */, 0, &old, 0)
     SystemParametersInfoW(0x005A /* SPI_SETDEFAULTINPUTLANG */, 0, &new, 0)
     cleanup = { SystemParametersInfoW(0x005A, 0, &old, 0) }
     requireFocus()
-    select(es)
-    before.filter { ![0x040A, 0x0419].contains(lang($0)) }.forEach { UnloadKeyboardLayout($0) }
+    select(own)
+    before.filter { ![id, 0x0419].contains(lang($0)) }.forEach { UnloadKeyboardLayout($0) }
     pause(800)
     let now = layouts().map(lang)
-    guard Set(now) == [0x040A, 0x0419] else {
-        say("SKIP  could not get Spanish + Russian alone; have \(now.map { String($0, radix: 16) })")
-        return 1
+    guard Set(now) == [id, 0x0419] else {
+        say("SKIP  could not get \(name) + Russian alone; have \(now.map { String($0, radix: 16) })")
+        return nil
     }
     say("layouts \(now.map { String($0, radix: 16) })")
+    return (own, russian)
+}
+
+/// French letters on the digit row (é è ç à are 2 7 9 0), with French and Russian as the
+/// only layouts, then with en-US too (argument `french`).
+func runFrench() -> Int32 {
+    guard let (_, russian) = onlyWithRussian("0000040C", 0x040C, "French") else { return 1 }
+
+    reset(); select(russian); type("2cole ")
+    expect("french: é on the 2 key is fixed", "école ", language: 0x040C)
+    hotkey()
+    expect("french: its undo", "2сщду ", language: 0x0419)
+    reset(); select(russian); type("frqn9qis ")
+    expect("french: ç inside a word is fixed", "français ", language: 0x040C)
+    reset("ab "); select(russian); type("d2j0"); hotkey()
+    expect("french: hotkey, é and à, text before it kept", "ab déjà", language: 0x040C)
+    hotkey()
+    expect("french: its undo, text before it kept", "ab в2о0", language: 0x0419)
+    reset("ab "); select(russian); type("2t2"); hotkey()
+    expect("french: hotkey on a word with one letter", "ab été", language: 0x040C)
+    reset(); select(russian); type("2vu ")
+    expect("french: a number with its unit stays", "2мг ", language: 0x0419, settle: 800)
+    reset(); select(russian); type("20 "); hotkey()
+    expect("french: a number alone stays", "20 ", language: 0x0419, settle: 1200)
+    reset(); select(russian); type("32vendre ")
+    expect("french: a number before a word keeps its digits", "32vendre ", language: 0x040C)
+    reset(); type("2cole ")
+    expect("french: right word stays", "école ", language: 0x040C, settle: 800)
+    reset(); type("ghbdtn ")
+    expect("french: Russian word typed on French is fixed", "привет ", language: 0x0419)
+    // A, Q, Z, W and M are on other keys than on a QWERTY layout.
+    reset(); type("rjnjhsq ")
+    expect("french: Russian й is the A key", "который ", language: 0x0419)
+    reset(); select(russian); type("se;qine ")
+    expect("french: A and M are on their AZERTY keys", "semaine ", language: 0x040C)
+    reset(); select(russian); type("2tqge de;qin ")
+    expect("french: a word typed while the first is being fixed", "étage demain ", language: 0x040C)
+    reset("école", selectAll: true); hotkey()
+    expect("french: selection converts", "2сщду", language: 0x0419)
+    hotkey()
+    expect("french: selection pressed again goes back", "école", language: 0x040C)
+
+    // With English enabled, a number next to its word is a number.
+    guard loadLayout("00000409") != nil else { say("SKIP  no en-US layout"); return 1 }
+    pause(800)
+    reset(); select(russian); type("2glise ")
+    expect("french: with English too, é is still fixed", "église ", language: 0x040C)
+    reset(); select(russian); type("200items ")
+    expect("french: with English too, a number before its word stays", "200items ", language: 0x0409)
+    reset(); select(russian); type("test2 ")
+    expect("french: with English too, a word with a number is left alone", "еуые2 ", language: 0x0419, settle: 800)
+
+    say(failures == 0 ? "\nall passed" : "\n\(failures) failed")
+    return Int32(failures)
+}
+
+/// Letters typed with a dead key (´ then o), with Spanish and Russian as the only layouts
+/// (argument `spanish`). Both put ´ / э on the ' key.
+func runSpanish() -> Int32 {
+    guard let (_, russian) = onlyWithRussian("0000040A", 0x040A, "Spanish") else { return 1 }
 
     reset(); select(russian); type("habitaci'on ")
     expect("spanish: accented word is fixed", "habitación ", cyrillic: false)
@@ -370,6 +430,7 @@ func runThai() -> Int32 {
 func runScenarios() -> Int32 {
     if CommandLine.arguments.contains("thai") { return runThai() }
     if CommandLine.arguments.contains("spanish") { return runSpanish() }
+    if CommandLine.arguments.contains("french") { return runFrench() }
     pause(500)
     let all = layouts()
     guard let l = all.first(where: { lang($0) == 0x0409 }),

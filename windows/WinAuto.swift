@@ -114,9 +114,22 @@ func trigram(_ lang: String) -> TrigramModel? {
     return model
 }
 
-/// A key in WinLayout's stroke encoding (plain, Shift, AltGr, both).
-private func keyStroke(_ vk: UINT, shift: Bool, altgr: Bool) -> KeyStroke {
-    KeyStroke(keyCode: UInt16(truncatingIfNeeded: vk), mods: (shift ? 1 : 0) | (altgr ? 2 : 0))
+/// A key of the main block: space, digits, letters and the OEM keys. The scan code is its
+/// place only here: the numpad "/" shares one with the key right of ".", Volume Up with B.
+private func isMainKey(_ vk: UINT) -> Bool {
+    vk == vkSpace || (0x30...0x5A).contains(vk) || (0xBA...0xE2).contains(vk)
+}
+
+/// A key in WinLayout's stroke encoding (plain, Shift, AltGr, both). One outside the main
+/// block gets a code no layout has: it types the same on all of them.
+private func keyStroke(_ vk: UINT, _ scan: WORD, shift: Bool, altgr: Bool) -> KeyStroke {
+    KeyStroke(keyCode: isMainKey(vk) ? scan : 0xE000 | UInt16(truncatingIfNeeded: vk), mods: (shift ? 1 : 0) | (altgr ? 2 : 0))
+}
+
+/// The virtual key of a pressed key on `layout`: `vk` is of the layout it was pressed on,
+/// and a fix may have switched since.
+private func virtualKey(_ vk: UINT, _ scan: WORD, on layout: WinLayout) -> UINT {
+    isMainKey(vk) ? layout.virtualKey(scan) ?? vk : vk
 }
 
 /// The character this key produces under the live keyboard state (Shift, AltGr,
@@ -136,7 +149,7 @@ private func character(_ vk: UINT, _ scan: WORD, _ layout: WinLayout, shift: Boo
     state[Int(VK_CAPITAL)] = BYTE(Int(GetKeyState(VK_CAPITAL)) & 1)
     var buf = [WCHAR](repeating: 0, count: 8)
     // 0x4 = do not disturb the live dead-key state.
-    let n = ToUnicodeEx(vk, UINT(scan), state, &buf, 8, 0x4, layout.hkl)
+    let n = ToUnicodeEx(virtualKey(vk, scan, on: layout), UINT(scan), state, &buf, 8, 0x4, layout.hkl)
     guard n > 0 else { return "" }
     return String(decoding: buf.prefix(Int(n)), as: UTF16.self)
 }
@@ -230,7 +243,7 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = fa
         }
         guard shortcut || navigation || vk == vkSpace || vk == vkTab
                 || WinLayout.current().map({ !character(vk, scan, $0).isEmpty
-                    || !altgr && $0.deadKeys.contains(keyStroke(vk, shift: shift, altgr: false)) }) == true else { return false }
+                    || !altgr && $0.deadKeys.contains(keyStroke(vk, scan, shift: shift, altgr: false)) }) == true else { return false }
         switch gate.key((vk, scan, shift, ctrl), at: seconds()) {
         case .pass: break
         case .hold: return true
@@ -288,9 +301,8 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = fa
     default:       text = typed ?? character(vk, scan, cur)
     }
     let inNumber = run.inNumber   // read here: the closure runs while `run` is being changed
-    let event = run.feed(text, stroke: keyStroke(vk, shift: shift, altgr: altgr), layout: cur, mapsToLetter: {
-        // A numpad digit is a digit on every layout.
-        !(0x60...0x69).contains(Int(vk)) && mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList(), inNumber: inNumber)
+    let event = run.feed(text, stroke: keyStroke(vk, scan, shift: shift, altgr: altgr), layout: cur, mapsToLetter: {
+        isMainKey(vk) && mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList(), inNumber: inNumber)
     })
     guard autoEnabled else { return false }   // the run still serves the hotkey
     switch event {
@@ -548,9 +560,9 @@ private func finishFix(afterTab: Bool = false) {
         }
         // A dead key goes out as a key, and so does the one after it: the app composes them.
         let asKey = text.isEmpty || afterDead
-        afterDead = cur?.deadKeys.contains(keyStroke(key.vk, shift: key.shift, altgr: false)) == true
+        afterDead = cur?.deadKeys.contains(keyStroke(key.vk, key.scan, shift: key.shift, altgr: false)) == true
         if asKey || key.vk == vkSpace || key.vk == vkTab || key.vk == vkBack || navigationVKs.contains(key.vk) {
-            sendKeyTap(Int32(key.vk), shift: key.shift)   // apps act on these keys, not on their text
+            sendKeyTap(Int32(cur.map { virtualKey(key.vk, key.scan, on: $0) } ?? key.vk), shift: key.shift)   // apps act on these keys, not on their text
             // Focus may move with a Tab, and a read right after it could still see the
             // old field: unknown until the next typed word asks again.
             if key.vk == vkTab { onHook { password.invalidate() } }

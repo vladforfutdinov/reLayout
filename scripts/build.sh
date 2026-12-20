@@ -143,7 +143,9 @@ else
 fi
 echo "version: $VERSION (short $SHORT, build $BUILD) — $DISPLAY_NAME [$BUNDLE_ID]"
 
-SWIFT_FLAGS=(-O -parse-as-library)
+# Without a target swiftc builds for the macOS it runs on, and the app opens on nothing older.
+MIN_MACOS=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' macos/Info.plist)
+SWIFT_FLAGS=(-O -parse-as-library -target "$(uname -m)-apple-macosx$MIN_MACOS")
 # RELAYOUT_DEBUG=1 -> dbg() writes a trace to /tmp/relayout.log (see dbg in main.swift)
 [ "${RELAYOUT_DEBUG:-0}" = "1" ] && SWIFT_FLAGS+=(-D DEBUG)
 LINK_FLAGS=(-framework Cocoa -framework Carbon)

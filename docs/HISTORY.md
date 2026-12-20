@@ -4,6 +4,22 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.5.0 — macOS: releases needed macOS 26, not 13
+
+- `build.sh` gave swiftc no `-target`, so the binary asked for the macOS of the machine that built it. The released 1.5.0 has `minos 26.0` (read from the installed app), while `Info.plist` and the cask promise 13: it does not open on 13–15. CI ran on a macOS 26 image for v1.3.14, v1.4.0, v1.4.3 and v1.5.0 (run logs); earlier releases not checked.
+- Found by accident: the test VM went to macOS 27.3 with Command Line Tools 26.6, which take it for "macOS 28", and the VM refused the app built there (error -10825).
+- The target is `LSMinimumSystemVersion` of `Info.plist` now. The code compiles for 13.0 with no errors or warnings; run on 13–15: not checked, no such machine here. The size is the same: 906,488 bytes for 26, 907,224 for 13.
+- The same VM update added columns to the TCC table; `grant-tcc.sh` names the columns it fills.
+
+## After v1.5.0 — Windows: AZERTY and QWERTZ letters; French e2e pass
+
+- A French pass in both e2e harnesses (`RELAYOUT_E2E_FRENCH=1`, `-French`), because the digit row had only been measured on macOS tables. macOS passed at once, 16 of 16. Windows failed the same word in both runs: "акйт9йшы" stayed instead of "français", while "école", "déjà" and "été" came out right.
+- Cause, as old as the Windows port: a key was its virtual key, and those move with the layout. The key left of W is VK_Q on Russian and VK_A on French, so A/Q, Z/W and M were swapped to and from AZERTY, Y/Z to and from QWERTZ, for the hotkey and auto-correct alike. Keys are scan codes now, as the key codes are on macOS.
+- Also by place now: a key held while a fix switches the layout is read and sent with the virtual key of the new layout. Only the main block goes by place: numpad and media keys share scan codes with it ("/" with the key right of ".", Volume Up with B), so they get a code no layout has, and a key neither layout has keeps its character (the numpad "." after "ghbdtn" is a point, not "ю").
+- Not caught before because the engine tests run on macOS key codes, and every Windows pass used layouts that agree on the letters (en, ru, uk, th, es).
+- Review found the media keys (Volume Up would have typed a "b" into the run) and the numpad point before any release. Left, all older: a Ctrl+Alt+letter hotkey is matched by virtual key, so after a switch between QWERTY and AZERTY the same key is another letter; AltGr of a key held during a fix is lost ("@" on French comes out as "à").
+- e2e on the final code, both VMs: Windows French 19 of 19 in three runs, Spanish 17, Thai 22, plain 45 of 45 twice; macOS French 19, plain 50, Spanish 18, Thai 22 on macOS 27.3. A plain Windows pass while the macOS VM was building lost 7 scenarios (a password answer took 19 s): the VMs may run together, but not during a build.
+
 ## After v1.5.0 — French letters on the digit row; two lost-input bugs
 
 - AZERTY types é è ç à on 2 7 9 0. The conversion itself already read "2сщду" as "école", but the typed word broke at the digit, so auto-correct fixed the rest alone ("2cole") and the hotkey did the same. A digit now joins the word when its key types a letter on an enabled Latin layout.

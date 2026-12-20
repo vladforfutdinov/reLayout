@@ -415,6 +415,15 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertEqual(decided("шеуьы"), "items")
     }
 
+    // The Windows numpad is in no layout's table: its "." is not the key of ю, its 2 not é.
+    func testAKeyOnNeitherLayoutKeepsItsCharacter() {
+        let numpad = KeyStroke(keyCode: 0xE06E, mods: 0)
+        let word = "ghbdtn".map { abc.charToStroke[String($0)] }
+        XCTAssertEqual(transliterate("ghbdtn.", from: abc, to: russianMac, strokes: word + [numpad]), "привет.")
+        XCTAssertEqual(transliterate("ghbdtn.", from: abc, to: russianMac, strokes: word + [nil]), "приветю")
+        XCTAssertEqual(transliterate("2", from: russianPC, to: french, strokes: [numpad]), "2")
+    }
+
     // AZERTY has é on the "2" key: a number typed on Russian stays a number.
     func testDigitsStayDigitsTowardALatinLayout() {
         XCTAssertEqual(planRetype("в 2020 году", enabled: [russianPC, french], curIdx: 0, model: { _ in nil })?.out,

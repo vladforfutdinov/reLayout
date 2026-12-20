@@ -12,7 +12,7 @@ APP="dist/ReLayout (dev).app"
 ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist")
 BIN=.build/e2e-harness
 mkdir -p .build
-swiftc -O scripts/e2e/harness.swift -o "$BIN"
+swiftc -O -target "$(uname -m)-apple-macosx13.0" scripts/e2e/harness.swift -o "$BIN"
 
 running=$(ps -axo command= | sed -n 's#^\(/.*\.app\)/Contents/MacOS/ReLayout$#\1#p' || true)
 backup=$(mktemp -t relayout-e2e)

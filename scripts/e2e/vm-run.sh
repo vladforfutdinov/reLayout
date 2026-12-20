@@ -21,7 +21,7 @@ sdk="/Library/Developer/CommandLineTools/SDKs/MacOSX$(sw_vers -productVersion | 
 swift scripts/e2e/enable-layouts.swift com.apple.keylayout.ABC com.apple.keylayout.Russian com.apple.keylayout.Ukrainian-PC
 RELAYOUT_DEV=1 RELAYOUT_DEBUG=1 ./scripts/build.sh >/dev/null
 mkdir -p .build
-swiftc -O scripts/e2e/harness.swift -o .build/e2e-harness
+swiftc -O -target "$(uname -m)-apple-macosx13.0" scripts/e2e/harness.swift -o .build/e2e-harness
 # Started over SSH, the harness counts as sshd-keygen-wrapper's for TCC (the
 # GitHub image grants that one for the same reason); bash and the harness itself
 # cover a run started in the VM's own Terminal.
@@ -31,4 +31,4 @@ scripts/e2e/grant-tcc.sh "dist/ReLayout (dev).app" /usr/libexec/sshd-keygen-wrap
 # sudo drops the environment: SDKROOT goes along explicitly.
 sudo launchctl asuser "$(id -u)" sudo -u "$(whoami)" env SDKROOT="${SDKROOT:-}" \
     RELAYOUT_E2E_PERF="${RELAYOUT_E2E_PERF:-}" RELAYOUT_E2E_THAI="${RELAYOUT_E2E_THAI:-}" \
-    RELAYOUT_E2E_SPANISH="${RELAYOUT_E2E_SPANISH:-}" ./scripts/e2e.sh
+    RELAYOUT_E2E_SPANISH="${RELAYOUT_E2E_SPANISH:-}" RELAYOUT_E2E_FRENCH="${RELAYOUT_E2E_FRENCH:-}" ./scripts/e2e.sh

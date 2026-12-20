@@ -91,7 +91,7 @@ public func layoutTables(_ samples: [(stroke: KeyStroke, text: String)], pairs: 
 /// - Parameter strokes: the key strokes that typed `text`, one per character where
 ///   known (nil, or a shorter array, falls back to the reverse map). A pressed key
 ///   is authoritative; the character's case is kept (Caps Lock types a capital on a
-///   plain stroke).
+///   plain stroke). A key neither layout has keeps its character.
 public func transliterate(_ text: String, from src: LayoutMaps, to dst: LayoutMaps,
                           strokes: [KeyStroke?] = []) -> String {
     // A character no key of which types anything on `dst` stays as it is (`stroke` nil).
@@ -103,6 +103,11 @@ public func transliterate(_ text: String, from src: LayoutMaps, to dst: LayoutMa
     }
     for (i, ch) in text.enumerated() {
         if i < strokes.count, add(strokes[i], upper: ch.isUppercase) { continue }
+        // A key on neither layout (the Windows numpad) types the same on both.
+        if i < strokes.count, let k = strokes[i], src.strokeToChar[k] == nil, dst.strokeToChar[k] == nil {
+            keys.append((nil, String(ch), false))
+            continue
+        }
         if add(src.charToStroke[String(ch)]) { continue }
         // A grapheme cluster that is several keys: Thai "ต่" is the 9 key then
         // the j key, so each scalar is looked up on its own.

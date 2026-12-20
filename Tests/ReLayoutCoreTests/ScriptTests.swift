@@ -57,6 +57,19 @@ extension ScriptTests {
         XCTAssertFalse(autoCorrectAvailable([en, de]))
     }
 
+    func testSpellWarmUpAsksEachLanguageInItsOwnScript() {
+        let en = L(strokeToChar: table("asdfgh"), script: .latin, languageCode: "en")
+        let ru = L(strokeToChar: table("фы;вапр", option: "ƒ"), script: .cyrillic, languageCode: "ru")
+        let de = L(strokeToChar: table("ölkjhg"), script: .latin, languageCode: "de")
+        let words = spellWarmUp([en, ru, de]).map { "\($0.lang) \($0.word)" }
+        // uk: no layout of its own, but auto-correct asks its dictionary about any Cyrillic word.
+        XCTAssertEqual(words, ["en asdfg", "de asdfg", "ru фывап", "uk фывап"])
+    }
+
+    func testSpellWarmUpSkipsALayoutWithoutLetters() {
+        XCTAssertTrue(spellWarmUp([L(strokeToChar: table("123"), script: .common, languageCode: "en")]).isEmpty)
+    }
+
     func testWordScriptPrefersTheNonLatinScript() {
         XCTAssertEqual(wordScript("ghjсто"), .cyrillic)
         XCTAssertEqual(wordScript("hello"), .latin)

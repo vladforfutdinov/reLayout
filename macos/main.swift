@@ -831,6 +831,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         installHotKeyHandler()
         applyHotkey()
         applyAutoMode()          // start the auto-correct monitor if enabled
+        warmSpellChecker()
         startUndoWatch()
         // Track the last non-self frontmost app so "Exclude current app" can target
         // it (once our Settings/Exceptions window is key, WE are frontmost).
@@ -2277,13 +2278,29 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         return NSSpellChecker.shared.checkSpelling(of: w, startingAt: 0, language: id, wrap: false,
                                                    inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
     }
+    /// Has the system load the dictionaries auto-correct will ask, off the main thread: else
+    /// the first word waits for them inside the key tap. Checks and guesses load separately.
+    private func warmSpellChecker() {
+        guard autoMode, autoSpell else { return }
+        let words = spellWarmUp(Layout.enabledList()).compactMap { w in spellLanguages[w.lang].map { (id: $0, word: w.word) } }
+        DispatchQueue.global(qos: .utility).async {
+            let t = uptimeMs(), checker = NSSpellChecker.shared
+            for (id, word) in words {
+                checker.checkSpelling(of: word, startingAt: 0, language: id, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil)
+                _ = checker.guesses(forWordRange: NSRange(location: 0, length: (word as NSString).length),
+                                    in: word, language: id, inSpellDocumentWithTag: 0)
+            }
+            let ms = uptimeMs() - t
+            DispatchQueue.main.async { dbg(String(format: "spell warm-up: %d languages, %.0f ms", words.count, ms)) }
+        }
+    }
 
 
     // MARK: - auto-mode live monitor
 
     var autoMode: Bool {
         get { UserDefaults.standard.bool(forKey: "autoMode") }
-        set { UserDefaults.standard.set(newValue, forKey: "autoMode"); applyAutoMode(); updateStatusIcon() }
+        set { UserDefaults.standard.set(newValue, forKey: "autoMode"); applyAutoMode(); warmSpellChecker(); updateStatusIcon() }
     }
     fileprivate var autoTap: CFMachPort?
     private var autoTapSource: CFRunLoopSource?
@@ -2579,6 +2596,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     private var autoSpell: Bool { UserDefaults.standard.bool(forKey: "autoSpell") }
     @objc private func toggleAutoSpell(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: "autoSpell")
+        warmSpellChecker()
     }
     private func hasSpellDictionary(_ enabled: [Layout]) -> Bool {
         enabled.contains { $0.languageCode.flatMap { spellLanguages[$0] } != nil }

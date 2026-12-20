@@ -202,6 +202,23 @@ public func scriptLanguages<L: AutoLayout>(_ script: Script, enabled: [L]) -> [S
     return langs.filter { seen.insert($0).inserted }
 }
 
+/// What to ask the system spell checker before the first typed word, so that it loads the
+/// dictionaries then: every language auto-correct may ask about, each with a non-word in
+/// its own script (a word of another script may not load the dictionary fully).
+public func spellWarmUp<L: AutoLayout>(_ enabled: [L]) -> [(lang: String, word: String)] {
+    var out: [(lang: String, word: String)] = []
+    for layout in enabled {
+        let letters = layout.strokeToChar
+            .filter { $0.key.mods == 0 && $0.value.unicodeScalars.allSatisfy { letterScript($0) == layout.script } }
+            .sorted { $0.key.keyCode < $1.key.keyCode }.prefix(5).map(\.value)
+        guard !letters.isEmpty else { continue }
+        for lang in scriptLanguages(layout.script, enabled: enabled) where !out.contains(where: { $0.lang == lang }) {
+            out.append((lang, letters.joined()))
+        }
+    }
+    return out
+}
+
 /// True if any language's dictionary has the word, false if at least one has a
 /// dictionary and none has the word, nil if none has a dictionary.
 func spelledRight(_ w: String, in langs: [String], _ isWord: SpellCheck) -> Bool? {

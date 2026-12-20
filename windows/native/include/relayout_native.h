@@ -58,6 +58,10 @@ int32_t relayout_https_get(const uint16_t *host, const uint16_t *path,
 /// ("ru"; "en" also matches an "en-US" dictionary). Returns 1 or 0.
 int32_t relayout_spell_supported(const uint16_t *lang);
 
+/// Loads what a check and suggestions in `lang` need, by asking both about `word`.
+/// Slow on first use: waits up to 5 s; not for the keyboard hook.
+void relayout_spell_warm(const uint16_t *lang, const uint16_t *word);
+
 /// Spell-checks one word in `lang`.
 /// Returns 1 when it is spelled right, 0 when misspelled, -1 when there is no
 /// dictionary for `lang` or the check failed.

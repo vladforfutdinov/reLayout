@@ -135,7 +135,7 @@ int32_t suggest(const wchar_t *lang, const wchar_t *word, wchar_t *out) {
 
 // --- the hand-off: one request at a time ---
 
-enum Kind { kSupported, kCheck, kSuggest };
+enum Kind { kSupported, kCheck, kSuggest, kWarm };
 
 // Everything the worker reads is copied in, so a caller that stops waiting leaves
 // nothing dangling; whoever drops the last reference frees it.
@@ -171,6 +171,7 @@ DWORD WINAPI worker(void *) {
         case kSupported: r->result = checker(r->lang) ? 1 : 0; break;
         case kCheck: r->result = check(r->lang, r->word); break;
         case kSuggest: r->result = suggest(r->lang, r->word, r->out); break;
+        case kWarm: check(r->lang, r->word); r->result = suggest(r->lang, r->word, r->out); break;
         }
         InterlockedExchange(&busy, 0);
         SetEvent(r->done);
@@ -186,13 +187,18 @@ BOOL CALLBACK start(PINIT_ONCE, PVOID, PVOID *) {
 }
 
 // Runs a request on the worker and waits up to `timeoutMs`; -1 when the worker
-// is still on an earlier request, did not answer in time, or could not start.
+// is still on an earlier request (a check or suggestions do not wait for it), did not answer in time, or could not start.
 int32_t run(Kind kind, const uint16_t *lang, const uint16_t *word, uint16_t *out, int32_t cap,
             DWORD timeoutMs) {
     if (!lang || (kind != kSupported && !word)) return -1;
     const wchar_t *code = reinterpret_cast<const wchar_t *>(lang);
     if (wcslen(code) >= 16 || !InitOnceExecuteOnce(&started, start, nullptr, nullptr)) return -1;
-    if (InterlockedCompareExchange(&busy, 1, 0) != 0) return -1;
+    ULONGLONG giveUp = GetTickCount64() + timeoutMs;
+    while (InterlockedCompareExchange(&busy, 1, 0) != 0) {
+        // Only the slow kinds queue up: Settings asks for dictionaries while a warm-up runs.
+        if (kind == kCheck || kind == kSuggest || GetTickCount64() >= giveUp) return -1;
+        Sleep(5);
+    }
     Request *r = static_cast<Request *>(calloc(1, sizeof(Request)));
     if (!r) { InterlockedExchange(&busy, 0); return -1; }
     r->kind = kind;
@@ -227,6 +233,10 @@ int32_t run(Kind kind, const uint16_t *lang, const uint16_t *word, uint16_t *out
 // Opening a dictionary is slow (a warm-up, a Settings check): a generous wait.
 int32_t relayout_spell_supported(const uint16_t *lang) {
     return run(kSupported, lang, nullptr, nullptr, 0, 5000) == 1 ? 1 : 0;
+}
+
+void relayout_spell_warm(const uint16_t *lang, const uint16_t *word) {
+    run(kWarm, lang, word, nullptr, 0, 5000);
 }
 
 // Asked inside the keyboard hook: a short wait, past which the answer is "unknown".

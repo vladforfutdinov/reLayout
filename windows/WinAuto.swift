@@ -173,8 +173,8 @@ func reloadAutoMode() {
     // Opening a dictionary takes seconds: a thread of its own waits for the spell
     // thread, so neither the hook nor the UI does. Checks asked meanwhile get "unknown".
     if spell {
-        let langs = Set(all.map(\.script)).flatMap { scriptLanguages($0, enabled: all) }
-        startThread { warmSpellCheckers(langs) }
+        let words = spellWarmUp(all)
+        startThread { warmSpellCheckers(words) }
     }
 }
 
@@ -543,4 +543,5 @@ func similarAvailable() -> Bool { onHook { hasSimilarLayouts(WinLayout.installed
 
 /// Whether the spell-check option can act: a system dictionary for an installed
 /// layout's language.
-func spellAvailable() -> Bool { onHook { hasSpellDictionary(WinLayout.installedList()) } }
+/// Not on the hook thread: opening a dictionary may take seconds, and keys would wait.
+func spellAvailable() -> Bool { hasSpellDictionary(WinLayout.installedList()) }

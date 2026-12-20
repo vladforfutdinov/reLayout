@@ -4,6 +4,15 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.3 — spell checker warmed up at launch (macOS)
+
+- In the dev trace of 2026-12-12 the first word after launch waited 981 ms, 944 of them in two spell checks. `warmSpellChecker` now loads the dictionaries of the enabled layouts' languages on a background queue: at launch, and when auto-correct or the spell-check option is switched on. Windows already did this.
+- The cold cost sits in the system's `AppleSpell` process, not in the app: with the dictionaries loaded there, a freshly started process gets its first check in 1–6 ms. So the wait shows after a login or when `AppleSpell` has been restarted, not at every launch.
+- Measured on dictionaries not used before (a probe, one language per run): a cold check 3–38 ms, the first guesses another 12–66 ms. Warming with a check alone left the first guesses at 16–27 ms, so both are warmed. The main thread was never held for more than 2 ms meanwhile.
+- The word is the first five letters of the layout by key code (engine `spellWarmUp`): a Latin word did not fully warm a Cyrillic dictionary (Bulgarian guesses still took 14.5 ms).
+- `NSSpellChecker`'s header says nothing about threads. Checks and guesses from two threads at once for 8 s: 708 rounds on the main thread, no wrong answer, no crash.
+- Warm-up time in the app, three languages (en, ru, uk), all of it off the main thread: 521 ms in the macOS VM with `AppleSpell` not running, 125 ms on the next launch there, 194 ms on the owner's Mac. macOS VM e2e on this change: 42 passed (it runs with the spell-check option off).
+
 ## After v1.4.3 — a key typed with Option under Secure Input is no tap of Option (macOS)
 
 - Report: at some point typing "ы" (Option+S on Ukrainian-PC) in the Claude app began to fire the hotkey, a tap of left Option. Vivaldi, in the background, was holding macOS Secure Input (`kCGSSessionSecureInputPID` in `ioreg`). The mode is system-wide and hides `keyDown` from event taps, but not `flagsChanged`, so Option+S reached the app as Option down, Option up.

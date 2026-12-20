@@ -1152,6 +1152,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             switch type {
             case .flagsChanged:
                 me.handleTapFlags(modsFromCGFlags(event.flags))
+            case .keyDown where event.getIntegerValueField(.eventSourceUserData) == AppController.synthMarker:
+                break   // a conversion being typed must not cancel the next press of the hotkey
             case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown:
                 me.interruptTapCycles()   // a key/mouse during the hold -> not a tap
             case .tapDisabledByTimeout, .tapDisabledByUserInput:

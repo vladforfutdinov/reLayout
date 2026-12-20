@@ -2595,7 +2595,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         dbg("feed \(s.debugDescription) buf=\(autoRun.word.debugDescription) "
             + "app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")")
         let cur = Layout.enabledList().first { $0.id == currentSourceID() }
-        let event = autoRun.feed(s, stroke: keyStroke(code, flags), layout: cur, mapsToLetter: { self.mapsToLetter($0) })
+        let inNumber = autoRun.inNumber   // read here: the closure runs while `autoRun` is being changed
+        let event = autoRun.feed(s, stroke: keyStroke(code, flags), layout: cur, mapsToLetter: { self.mapsToLetter($0, inNumber: inNumber) })
         guard autoMode else { return false }   // the buffer still serves the hotkey
         switch event {
         case .none:
@@ -2712,10 +2713,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // Cyrillic layout enabled, such a char is word material ("было" arrives as
     // ",skj"), not a word boundary. Decided by the live layout maps, not a char
     // table, so any layout pair works. autoDecide re-vets the full word's shape.
-    private func mapsToLetter(_ ch: Character) -> Bool {
+    private func mapsToLetter(_ ch: Character, inNumber: Bool) -> Bool {
         let enabled = Layout.enabledList()
         guard let cur = enabled.first(where: { $0.id == currentSourceID() }) else { return false }
-        return mapsToOtherScript(ch, cur: cur, enabled: enabled)
+        return mapsToOtherScript(ch, cur: cur, enabled: enabled, inNumber: inNumber)
     }
 
     @discardableResult

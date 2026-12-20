@@ -209,8 +209,11 @@ func joinsWord(_ ch: Character, from src: LayoutMaps, to dst: LayoutMaps) -> Boo
 /// True when `ch`, typed on `cur`, joins a word on an enabled layout (`joinsWord`, `digitTypesLetter`):
 /// word material for the typed-word run, not a boundary. A char that is itself a
 /// connector joins only mid-word.
-public func mapsToOtherScript<L: LayoutMaps>(_ ch: Character, cur: L, enabled: [L]) -> Bool {
-    !isWordConnector(ch) && enabled.contains { joinsWord(ch, from: cur, to: $0) || digitTypesLetter(ch, src: cur, dst: $0) }
+/// - Parameter inNumber: a digit stands right before it (`AutoRun.inNumber`): "2" in "32" is no é.
+public func mapsToOtherScript<L: LayoutMaps>(_ ch: Character, cur: L, enabled: [L], inNumber: Bool = false) -> Bool {
+    !isWordConnector(ch) && enabled.contains {
+        joinsWord(ch, from: cur, to: $0) || !inNumber && digitTypesLetter(ch, src: cur, dst: $0)
+    }
 }
 
 // MARK: - Tokenize + per-word conversion

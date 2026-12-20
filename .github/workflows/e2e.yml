@@ -104,3 +104,8 @@ jobs:
       - name: e2e
         shell: pwsh
         run: ./scripts/e2e-win.ps1 -Trace
+
+      - name: e2e, French layout
+        if: always()
+        shell: pwsh
+        run: ./scripts/e2e-win.ps1 -French -Trace

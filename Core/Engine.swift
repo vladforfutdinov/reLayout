@@ -54,15 +54,15 @@ public extension LayoutMaps {
 /// A character typed by several strokes maps back to the one with the numerically
 /// smallest `mods` (both platforms encode fewer modifiers as a smaller value), then
 /// the smallest key code; a stroke that types several strings keeps its first sample.
-/// One key wins over a dead-key pair with the same modifiers, a pair over a key with more
-/// (Greek ά is ΄ then α, though Option+α types it too).
+/// A dead-key pair ranks by the modifiers of both its keys, after a single key with the
+/// same: Greek ά is ΄ then α, not Option+α, but Í on US stays Shift+Option+S.
 /// - Parameter pairs: what each key types after each dead key (`key.after(dead)`). One that
 ///   does not compose a single character is dropped. `samples` holds the dead keys too,
 ///   with the accent each types alone.
 public func layoutTables(_ samples: [(stroke: KeyStroke, text: String)], pairs: [(stroke: KeyStroke, text: String)] = [])
     -> (charToStroke: [String: KeyStroke], strokeToChar: [KeyStroke: String]) {
     var c2s: [String: KeyStroke] = [:], s2c: [KeyStroke: String] = [:]
-    func rank(_ s: KeyStroke) -> (UInt32, Int, UInt16) { (max(s.mods, s.dead?.mods ?? 0), s.dead == nil ? 0 : 1, s.keyCode) }
+    func rank(_ s: KeyStroke) -> (UInt32, Int, UInt16) { (s.mods | (s.dead?.mods ?? 0), s.dead == nil ? 0 : 1, s.keyCode) }
     func add(_ list: [(stroke: KeyStroke, text: String)]) {
         let ranked = list.enumerated().sorted {
             let a = rank($0.element.stroke), b = rank($1.element.stroke)

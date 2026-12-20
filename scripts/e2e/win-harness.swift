@@ -241,7 +241,19 @@ func runSpanish() -> Int32 {
     expect("spanish: Backspace takes a waiting accent", "ab рщдф", cyrillic: true)
 
     reset("x "); type("a' "); hotkey()
-    expect("spanish: an accent released by a space", "x фэ", cyrillic: true)
+    expect("spanish: nothing is erased over a released accent", "x a´", cyrillic: false, settle: 700)
+
+    reset("ab "); type("rfyj'"); hotkey()
+    expect("spanish: hotkey on a word ending in an accent key", "ab каноэ", cyrillic: true)
+
+    reset("ab "); type("gthtdjp'"); hotkey(); hotkey()
+    expect("spanish: its undo, text before it kept", "ab gthtdjp´", cyrillic: false)
+
+    reset("ab "); type("ca''o"); hotkey()
+    expect("spanish: nothing is erased after two accents", "ab ca´´o", settle: 700)
+
+    reset(); type("gthtdjl ")
+    expect("spanish: Russian word typed on Spanish is fixed", "перевод ", cyrillic: true)
 
     reset(); type("tambi'en ")
     expect("spanish: right word stays", "también ", cyrillic: false, settle: 800)

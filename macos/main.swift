@@ -2332,6 +2332,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // Main-thread-only state: the tap callback runs on the main run loop and the
     // worker hands completion back with DispatchQueue.main.async.
     fileprivate var autoPending = 0     // retypes in flight (auto-correct or hotkey)
+    private var replayedDead = false    // the last key replayed was a dead key
     // Keys swallowed while retyping (engine `KeyGate`): what they typed, Shift/Option, and the layout then.
     fileprivate var gate = KeyGate<(s: String, code: UInt16, flags: CGEventFlags, layout: String)>()
     fileprivate var dbgLastCode: Int64 = -1
@@ -2779,13 +2780,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
 #endif
         autoPending -= 1
         guard autoPending == 0 else { return }
-        guard !gate.held.isEmpty else { gate.open(); return }
+        guard !gate.held.isEmpty else { gate.open(); replayedDead = false; return }
         autoPending += 1
         let enabled = Layout.enabledList()
         let cur = enabled.first { $0.id == currentSourceID() }
-        // A dead key and the key after it go out as keys, not as text: the app composes them,
-        // also when the second one is still to be typed.
-        var afterDead = false
         // One at a time: the gate stays shut, so keys typed during the replay queue
         // behind it; a replayed key that starts a correction leaves the rest held.
         while var k = gate.nextToReplay(at: ProcessInfo.processInfo.systemUptime) {
@@ -2799,8 +2797,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
                 // No Return follow-up here: its "before" read would race this very key.
                 autoRun.reset()
             } else if autoFeed(k.s, code: k.code, flags: k.flags) { break }
-            let dead = cur?.deadKeys.contains(keyStroke(k.code, k.flags)) == true, asKey = dead || afterDead
-            afterDead = dead
+            // A dead key and the key after it go out as keys, not as text: the app composes
+            // them, also when the second one is still to be typed.
+            let dead = cur?.deadKeys.contains(keyStroke(k.code, k.flags)) == true, asKey = dead || replayedDead
+            replayedDead = dead
             worker.async { asKey ? self.postKey(CGKeyCode(k.code), k.flags) : self.typeKey(k.s, flags: k.flags) }
         }
         worker.async { DispatchQueue.main.async { self.finishCorrection() } }

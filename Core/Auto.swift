@@ -703,21 +703,22 @@ public struct AutoRun {
     private var crossedTab = false
     // The current run outgrew a word: its letters are ignored until whitespace.
     private var tooLong = false
-    // A dead key waits for the next key: nothing of it counts as typed yet.
-    private var pendingDead: KeyStroke?
+    // A dead key waits for the key it goes with; `accent` is what it types alone.
+    private var waiting: (stroke: KeyStroke, accent: String)?
 
     public init() {}
 
     /// What the hotkey converts with nothing selected: the word being typed, else
-    /// the last word followed only by spaces. Empty when there is none.
+    /// the last word followed only by spaces. Empty when there is none. A waiting accent
+    /// is part of it ("каноэ" typed on Spanish ends in one): a Backspace takes it too.
     public var hotkeyTarget: (text: String, spaces: Int) {
-        word.isEmpty && trail.isEmpty ? (spacedWord + spacedTrail, spaces) : (word + trail, 0)
+        word.isEmpty && trail.isEmpty ? (spacedWord + spacedTrail, spaces) : (word + trail + (waiting?.accent ?? ""), 0)
     }
 
     /// The keys that typed `hotkeyTarget.text`, one per character; empty when
     /// unknown (a remembered text).
     public var hotkeyStrokes: [KeyStroke?] {
-        if !word.isEmpty || !trail.isEmpty { return wordKeys + trailKeys }
+        if !word.isEmpty || !trail.isEmpty { return wordKeys + trailKeys + (waiting.map { [$0.stroke] } ?? []) }
         return ended.count == spacedWord.count + spacedTrail.count ? ended : []
     }
 
@@ -732,7 +733,7 @@ public struct AutoRun {
     /// Ends the run; the previous word can no longer join a correction.
     public mutating func reset() {
         word = ""; trail = ""; wordKeys = []; trailKeys = []
-        previous = nil; bridged = []; crossedTab = false; tooLong = false; pendingDead = nil
+        previous = nil; bridged = []; crossedTab = false; tooLong = false; waiting = nil
         dropSpacedWord()
     }
 
@@ -750,23 +751,34 @@ public struct AutoRun {
     public mutating func feed(_ s: String, stroke: KeyStroke? = nil, layout: LayoutMaps? = nil,
                               mapsToLetter: (Character) -> Bool) -> Event {
         if let layout, let stroke {
-            let isDead = layout.deadKeys.contains(stroke)
-            if let dead = pendingDead, isDead || !s.isEmpty {
-                pendingDead = nil
+            let accent = layout.deadKeys.contains(stroke) ? layout.strokeToChar[stroke] : nil
+            if let dead = waiting, accent != nil || !s.isEmpty {
+                waiting = nil
+                // shortcut: two accents in a row; macOS types the first and keeps the second
+                // waiting, Windows types both. The word is dropped rather than miscounted.
+                if accent != nil { reset(); tooLong = true; return .none }
                 // What the keys type comes from the tables: `s` may already carry the accent
                 // (Windows), and tells only the case (Caps Lock).
-                func cased(_ c: String) -> String {
-                    s.last?.isUppercase == true && c.first?.isLowercase == true ? c.uppercased() : c
+                func typed(_ key: KeyStroke) -> Event? {
+                    guard let c = layout.strokeToChar[key] else { return nil }
+                    let upper = s.last?.isUppercase == true && c.first?.isLowercase == true
+                    return feed(upper ? c.uppercased() : c, stroke: key, mapsToLetter: mapsToLetter)
                 }
-                if let c = layout.strokeToChar[stroke.after(dead)] {
-                    return feed(cased(c), stroke: stroke.after(dead), mapsToLetter: mapsToLetter)
+                // Not composed on a layout switched to meanwhile: the accent is another key there.
+                if layout.strokeToChar[dead.stroke] == dead.accent, let event = typed(stroke.after(dead.stroke)) { return event }
+                // Nothing to compose: the accent is typed on its own, before this key.
+                _ = feed(dead.accent, stroke: dead.stroke, mapsToLetter: mapsToLetter)
+                if s == " " {
+                    // The space ends the word, but on most layouts only releases the accent: what
+                    // is on screen after the word is not known, so nothing reaches back over it.
+                    let event = feed(s, mapsToLetter: mapsToLetter)
+                    dropSpacedWord()
+                    crossedTab = true
+                    return event
                 }
-                // Nothing to compose: the accent is typed on its own, before this key. A space only releases it.
-                if let accent = layout.strokeToChar[dead] { _ = feed(accent, stroke: dead, mapsToLetter: mapsToLetter) }
-                if s == " " { return .none }
-                if !isDead, let c = layout.strokeToChar[stroke] { return feed(cased(c), stroke: stroke, mapsToLetter: mapsToLetter) }
+                if s.count > 1, let event = typed(stroke) { return event }
             }
-            if isDead { pendingDead = stroke; return .none }
+            if let accent { waiting = (stroke, accent); return .none }
         }
         // A key that types nothing (Globe/fn — the layout switch itself, F-keys)
         // must not break the run: switching layout mid-word is exactly the
@@ -837,7 +849,7 @@ public struct AutoRun {
     /// ending. A wide delete (word/line) leaves nothing to track.
     public mutating func backspace(wide: Bool) {
         if wide { reset(); return }
-        if pendingDead != nil { pendingDead = nil; return }   // takes back the accent alone
+        if waiting != nil { waiting = nil; return }   // takes back the accent alone
         if spaces > 0 {
             // Deleting the last space rejoins the word: it is being typed again, and
             // the short-word rule must not pair it with itself.

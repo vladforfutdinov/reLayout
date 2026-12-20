@@ -97,6 +97,9 @@ final class DeadKeyTests: XCTestCase {
     func testAPairOfPlainKeysWinsOverAnOptionKey() {
         XCTAssertEqual(el.charToStroke["έ"], key(14).after(key(41)))
         XCTAssertEqual(es.charToStroke["ñ"], key(41))
+        // US: Í is Shift+Option+S (Ы on Ukrainian) and also Option+E, Shift+I.
+        let i = key(34, Self.shift).after(key(14, Self.option)), single = key(1, Self.shift | Self.option)
+        XCTAssertEqual(layoutTables([(single, "Í"), (key(14, Self.option), "´")], pairs: [(i, "Í")]).charToStroke["Í"], single)
     }
 
     func testTheTypedWordHoldsOneCharacterPerLetterOnScreen() {
@@ -120,10 +123,40 @@ final class DeadKeyTests: XCTestCase {
         XCTAssertEqual(run.word, "ho")
     }
 
-    func testAnAccentReleasedBySpaceEndsNoWord() {
+    // "каноэ" typed on Spanish: r f y j ´, the last one still waiting for its letter.
+    func testAWordMayEndInAWaitingAccent() {
         var run = AutoRun()
-        XCTAssertEqual(type([4, 31, 39, 49], on: es, &run, enabled: [es, ru]), .none)
-        XCTAssertEqual(run.hotkeyTarget.text, "ho´")
+        XCTAssertEqual(type([15, 3, 16, 38, 39], on: es, &run, enabled: [es, ru]), .none)
+        XCTAssertEqual(run.hotkeyTarget.text, "rfyj´")
+        XCTAssertEqual(transliterate(run.hotkeyTarget.text, from: es, to: ru, strokes: run.hotkeyStrokes), "каноэ")
+        XCTAssertEqual(type([49], on: es, &run, enabled: [es, ru]), .boundary(word: "rfyj´", trail: ""))
+        XCTAssertEqual(run.ended.count, 5)
+        // The space may only have released the accent: nothing is erased across it.
+        XCTAssertEqual(run.hotkeyTarget.text, "")
+    }
+
+    func testAShortWordBeforeAReleasedAccentJoinsNoLaterFix() {
+        var run = AutoRun()
+        _ = type([38, 39, 49], on: es, &run, enabled: [es, ru])   // "j´": a short candidate
+        XCTAssertNil(run.plan(raw: "j´", out: "оэ", script: .cyrillic))
+        _ = type([15, 3, 16, 49], on: es, &run, enabled: [es, ru])
+        XCTAssertEqual(run.plan(raw: "rfy", out: "кан", script: .cyrillic)?.original, "rfy")
+    }
+
+    func testTwoAccentsInARowDropTheWord() {
+        var run = AutoRun()
+        _ = type([0, 39, 39, 31], on: es, &run, enabled: [es, ru])
+        XCTAssertEqual(run.hotkeyTarget.text, "")
+        _ = type([49, 4, 31], on: es, &run, enabled: [es, ru])
+        XCTAssertEqual(run.word, "ho")
+    }
+
+    func testALayoutSwitchedUnderAWaitingAccentComposesNothing() {
+        var run = AutoRun()
+        _ = type([4, 31, 39], on: es, &run, enabled: [es, ru])
+        _ = type([31], on: ru, &run, enabled: [es, ru])
+        // ´ is punctuation on Russian: the word starts over after it, as after "ho?".
+        XCTAssertEqual(run.hotkeyTarget.text, "щ")
     }
 
     func testCapsLockLetterAfterAnAccent() {

@@ -229,8 +229,8 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = fa
             return false
         }
         guard shortcut || navigation || vk == vkSpace || vk == vkTab
-                || WinLayout.current().map({ !character(vk, scan, $0).isEmpty || $0.deadKeys.contains(keyStroke(vk, shift: shift, altgr: altgr)) })
-                    == true else { return false }
+                || WinLayout.current().map({ !character(vk, scan, $0).isEmpty
+                    || !altgr && $0.deadKeys.contains(keyStroke(vk, shift: shift, altgr: false)) }) == true else { return false }
         switch gate.key((vk, scan, shift, ctrl), at: seconds()) {
         case .pass: break
         case .hold: return true

@@ -347,7 +347,19 @@ func runSpanish(_ h: Harness, _ ids: [String]) -> Int {
     expect(h, "spanish: Backspace takes a waiting accent", "ab рщдф", layout: ru)
 
     reset(h, "x "); type("a' "); hotkey()
-    expect(h, "spanish: an accent released by a space", "x фэ", layout: ru)
+    expect(h, "spanish: nothing is erased over a released accent", "x a´", layout: es, settle: 700)
+
+    reset(h, "ab "); type("rfyj'"); hotkey()
+    expect(h, "spanish: hotkey on a word ending in an accent key", "ab каноэ", layout: ru)
+
+    reset(h, "ab "); type("gthtdjp'"); hotkey(); hotkey()
+    expect(h, "spanish: its undo, text before it kept", "ab gthtdjp´", layout: es)
+
+    reset(h, "ab "); type("ca''o"); hotkey()
+    expect(h, "spanish: nothing is erased after two accents", "ab ca´ó", settle: 700)
+
+    reset(h); type("gthtdjl ")
+    expect(h, "spanish: Russian word typed on Spanish is fixed", "перевод ", layout: ru)
 
     reset(h); type("tambi'en ")
     expect(h, "spanish: right word stays", "también ", layout: es, settle: 700)

@@ -146,7 +146,8 @@ func testDeadKeysOfSystemLayouts() {
     eq(transliterate("жхужу", from: ru, to: fr), "même", "French ê")
     eq(transliterate("kalhm;era", from: us, to: el), "καλημέρα", "Greek έ")
     eq(transliterate("καλημέρα", from: el, to: us), "kalhm;era", "and back, not through its Option key")
-    check(us.deadKeys.allSatisfy { $0.mods == UInt32(optionKey) >> 8 }, "US has dead keys on Option only")
+    check(!us.deadKeys.isEmpty && us.deadKeys.allSatisfy { $0.mods == UInt32(optionKey) >> 8 }, "US has dead keys on Option only")
+    eq(us.charToStroke["Í"]?.dead, nil, "US Í stays the key of ы (Shift+Option+S), not ´ and I")
     check(ru.deadKeys.isEmpty, "Russian has none")
 }
 

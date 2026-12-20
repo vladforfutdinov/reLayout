@@ -114,20 +114,22 @@ func trigram(_ lang: String) -> TrigramModel? {
     return model
 }
 
-/// The numpad shares scan codes with other keys ("/" is the one right of "."), and its
-/// virtual keys are the same on every layout.
-private func isNumpad(_ vk: UINT) -> Bool { (0x60...0x6F).contains(vk) }
+/// A key of the main block: space, digits, letters and the OEM keys. The scan code is its
+/// place only here: the numpad "/" shares one with the key right of ".", Volume Up with B.
+private func isMainKey(_ vk: UINT) -> Bool {
+    vk == vkSpace || (0x30...0x5A).contains(vk) || (0xBA...0xE2).contains(vk)
+}
 
-/// A key in WinLayout's stroke encoding (plain, Shift, AltGr, both). A numpad key gets a
-/// code no layout has.
+/// A key in WinLayout's stroke encoding (plain, Shift, AltGr, both). One outside the main
+/// block gets a code no layout has: it types the same on all of them.
 private func keyStroke(_ vk: UINT, _ scan: WORD, shift: Bool, altgr: Bool) -> KeyStroke {
-    KeyStroke(keyCode: isNumpad(vk) ? 0xE000 | UInt16(vk) : scan, mods: (shift ? 1 : 0) | (altgr ? 2 : 0))
+    KeyStroke(keyCode: isMainKey(vk) ? scan : 0xE000 | UInt16(truncatingIfNeeded: vk), mods: (shift ? 1 : 0) | (altgr ? 2 : 0))
 }
 
 /// The virtual key of a pressed key on `layout`: `vk` is of the layout it was pressed on,
 /// and a fix may have switched since.
 private func virtualKey(_ vk: UINT, _ scan: WORD, on layout: WinLayout) -> UINT {
-    isNumpad(vk) ? vk : layout.virtualKey(scan) ?? vk
+    isMainKey(vk) ? layout.virtualKey(scan) ?? vk : vk
 }
 
 /// The character this key produces under the live keyboard state (Shift, AltGr,
@@ -300,7 +302,7 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = fa
     }
     let inNumber = run.inNumber   // read here: the closure runs while `run` is being changed
     let event = run.feed(text, stroke: keyStroke(vk, scan, shift: shift, altgr: altgr), layout: cur, mapsToLetter: {
-        !isNumpad(vk) && mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList(), inNumber: inNumber)
+        isMainKey(vk) && mapsToOtherScript($0, cur: cur, enabled: WinLayout.installedList(), inNumber: inNumber)
     })
     guard autoEnabled else { return false }   // the run still serves the hotkey
     switch event {

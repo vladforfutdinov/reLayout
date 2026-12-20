@@ -280,11 +280,11 @@ struct Hotkey: Equatable {
     var display: String
 
     /// Same activation whatever the tap count: the single-tap one would fire on
-    /// the other's first tap. Left/right modifiers count as one key.
+    /// the other's first tap. Sides count as `tapKeys` says.
     func clashes(with o: Hotkey) -> Bool {
         guard mode == o.mode else { return false }
         return mode == .carbon ? code == o.code && mods == o.mods
-                               : Set(chord.map(canonicalMod)) == Set(o.chord.map(canonicalMod))
+                               : chord.count == o.chord.count && tapKeys(Set(chord), of: self) == tapKeys(Set(o.chord), of: o)
     }
 
     /// True when a keyDown with this key code and these flags is this combo.
@@ -379,23 +379,22 @@ func chordDisplay(_ set: Set<UInt16>) -> String {
         .map(modKeyLabel).joined(separator: " + ")
 }
 
-// Which modifier KEYS are down, distinguishing left/right via device-dependent bits.
-// Modifier set from a CGEvent's flags. CGEventFlags carries only the
-// device-INDEPENDENT masks (no left/right bits), so we map each group to its
-// canonical (left) keyCode — left and right of a modifier are treated as the
-// same hotkey, which is what users expect.
+/// Modifier keys held, by side, from a CGEvent's flags (the same device bits as `pressedModKeys`).
 func modsFromCGFlags(_ f: CGEventFlags) -> Set<UInt16> {
-    var s = Set<UInt16>()
-    if f.contains(.maskControl)   { s.insert(UInt16(kVK_Control)) }
-    if f.contains(.maskShift)     { s.insert(UInt16(kVK_Shift)) }
-    if f.contains(.maskAlternate) { s.insert(UInt16(kVK_Option)) }
-    if f.contains(.maskCommand)   { s.insert(UInt16(kVK_Command)) }
-    if f.contains(.maskSecondaryFn) { s.insert(UInt16(kVK_Function)) }
+    var s = pressedModKeys(NSEvent.ModifierFlags(rawValue: UInt(f.rawValue)))
+    // A synthetic event may set a modifier without its side bit: it counts as the left key.
+    for (flag, left, right) in [(CGEventFlags.maskControl, kVK_Control, kVK_RightControl), (.maskShift, kVK_Shift, kVK_RightShift),
+                                (.maskAlternate, kVK_Option, kVK_RightOption), (.maskCommand, kVK_Command, kVK_RightCommand)]
+    where f.contains(flag) && !s.contains(UInt16(left)) && !s.contains(UInt16(right)) { s.insert(UInt16(left)) }
     return s
 }
 
-// Right-modifier keyCode -> its left equivalent (canonical), so a chord recorded
-// on either side matches the flag-derived set above.
+/// What a modifier-tap hotkey compares: one modifier by its side, a chord of several by kind, either side (as on Windows).
+func tapKeys(_ keys: Set<UInt16>, of hk: Hotkey) -> Set<UInt16> {
+    hk.chord.count > 1 ? Set(keys.map(canonicalMod)) : keys
+}
+
+// Right-modifier keyCode -> its left equivalent (canonical).
 /// What a tapped key or click can do to the text (engine `KeyRole`).
 func keyRole(_ type: CGEventType, _ event: CGEvent) -> KeyRole {
     guard type == .keyDown else { return .click }
@@ -1182,8 +1181,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         modifiersHeld = !cur.isEmpty
         for slot in HotkeySlot.allCases {
             guard let hk = definition(slot), hk.mode == .modTap else { continue }
-            let chord = Set(hk.chord.map(canonicalMod))   // normalize L/R to match cur
-            if modifierTaps[slot, default: ModifierTap()].changed(held: cur, chord: chord, at: now) {
+            if modifierTaps[slot, default: ModifierTap()].changed(held: tapKeys(cur, of: hk), chord: tapKeys(Set(hk.chord), of: hk), at: now) {
                 if IsSecureEventInputEnabled() { activateUnlessKeyHidden(slot) } else { hotkeyActivated(slot) }
             }
         }

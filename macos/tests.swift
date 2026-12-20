@@ -75,6 +75,13 @@ func testPressedModKeys() {
     eq(pressedModKeys(NSEvent.ModifierFlags(rawValue: 0)), [], "pressedModKeys none")
     eq(pressedModKeys(NSEvent.ModifierFlags(rawValue: 0x00800000 | 0x00000002)), [UInt16(kVK_Function), UInt16(kVK_Shift)], "pressedModKeys fn+shift")
     eq(modsFromCGFlags([.maskSecondaryFn, .maskShift]), [UInt16(kVK_Function), UInt16(kVK_Shift)], "modsFromCGFlags fn+shift")
+    // The tap's flags carry the side too: the right Shift is not the left one.
+    let rightShift = CGEventFlags(rawValue: CGEventFlags.maskShift.rawValue | 0x00000004)
+    eq(modsFromCGFlags(rightShift), [UInt16(kVK_RightShift)], "modsFromCGFlags right shift bit")
+    eq(modsFromCGFlags(CGEventFlags(rawValue: CGEventFlags.maskShift.rawValue | 0x00000002)), [UInt16(kVK_Shift)],
+       "modsFromCGFlags left shift bit")
+    eq(modsFromCGFlags(CGEventFlags(rawValue: rightShift.rawValue | CGEventFlags.maskAlternate.rawValue | 0x00000020)),
+       [UInt16(kVK_RightShift), UInt16(kVK_Option)], "modsFromCGFlags right shift + left option")
     eq(modKeyLabel(UInt16(kVK_Function)), "fn", "modKeyLabel fn")
     eq(chordDisplay([UInt16(kVK_Shift), UInt16(kVK_Function)]), "fn + left ⇧", "chordDisplay fn first, spaced")
 }
@@ -87,7 +94,13 @@ func testHotkeyClashes() {
     let combo = Hotkey(mode: .carbon, code: UInt32(kVK_ANSI_R), mods: UInt32(controlKey | optionKey), display: "⌃⌥R")
     var comboShift = combo; comboShift.mods |= UInt32(shiftKey)
     check(optTap.clashes(with: optDouble), "same chord, different tap count clashes")
-    check(optTap.clashes(with: rightOpt), "left/right of one modifier clash")
+    check(!optTap.clashes(with: rightOpt), "left and right of one modifier are two hotkeys")
+    let ctrlOpt = Hotkey(mode: .modTap, chord: [UInt16(kVK_Control), UInt16(kVK_Option)], display: "left ⌃ + left ⌥")
+    let ctrlROpt = Hotkey(mode: .modTap, chord: [UInt16(kVK_Control), UInt16(kVK_RightOption)], display: "left ⌃ + right ⌥")
+    check(ctrlOpt.clashes(with: ctrlROpt), "a chord of several modifiers goes by kind, either side")
+    eq(tapKeys([UInt16(kVK_RightShift)], of: shiftTap), [UInt16(kVK_RightShift)], "a single-modifier hotkey keeps the side")
+    eq(tapKeys([UInt16(kVK_RightControl), UInt16(kVK_Option)], of: ctrlOpt), [UInt16(kVK_Control), UInt16(kVK_Option)],
+       "a chord hotkey compares kinds")
     check(!optTap.clashes(with: shiftTap), "different chords don't clash")
     check(combo.clashes(with: combo), "same combo clashes")
     check(!combo.clashes(with: comboShift), "combo with an extra modifier doesn't clash")

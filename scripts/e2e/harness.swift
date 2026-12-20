@@ -9,7 +9,7 @@ let keyCodes: [Character: CGKeyCode] = [
     "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11,
     "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "[": 33, "i": 34,
     "p": 35, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, ",": 43, "n": 45, "m": 46, ".": 47,
-    " ": 49, "\r": 36, "\t": 48, "1": 18, "2": 19, "9": 25, "\u{8}": 51,
+    " ": 49, "\r": 36, "\t": 48, "1": 18, "2": 19, "3": 20, "9": 25, "0": 29, "\u{8}": 51,
 ]
 /// Typed with Shift: the key it is on.
 let shifted: [Character: Character] = ["!": "1"]
@@ -378,6 +378,55 @@ func runSpanish(_ h: Harness, _ ids: [String]) -> Int {
     return failures
 }
 
+/// French letters on the digit row (é è ç à are 2 7 9 0), with French and Russian as the
+/// only layouts, then with ABC too (RELAYOUT_E2E_FRENCH).
+func runFrench(_ h: Harness, _ ids: [String]) -> Int {
+    let fr = "com.apple.keylayout.French", ru = "com.apple.keylayout.Russian", abc = latin
+    defer { cleanup() }
+    guard enableOnly(fr, ru, insteadOf: ids) else { return 1 }
+    latin = fr
+
+    reset(h); select(ru); type("2cole ")
+    expect(h, "french: é on the 2 key is fixed", "école ", layout: fr)
+    hotkey()
+    expect(h, "french: its undo", "2сщду ", layout: ru)
+    reset(h); select(ru); type("frqn9qis ")
+    expect(h, "french: ç inside a word is fixed", "français ", layout: fr)
+    reset(h, "ab "); select(ru); type("d2j0"); hotkey()
+    expect(h, "french: hotkey, é and à, text before it kept", "ab déjà", layout: fr)
+    hotkey()
+    expect(h, "french: its undo, text before it kept", "ab в2о0", layout: ru)
+    reset(h, "ab "); select(ru); type("2t2"); hotkey()
+    expect(h, "french: hotkey on a word with one letter", "ab été", layout: fr)
+    reset(h); select(ru); type("2vu ")
+    expect(h, "french: a number with its unit stays", "2мг ", layout: ru, settle: 800)
+    reset(h); select(ru); type("20 "); hotkey()
+    expect(h, "french: a number alone stays", "20 ", layout: ru, settle: 1200)
+    reset(h); select(ru); type("32vendre ")
+    expect(h, "french: a number before a word keeps its digits", "32vendre ", layout: fr)
+    reset(h); type("2cole ")
+    expect(h, "french: right word stays", "école ", layout: fr, settle: 800)
+    reset(h); type("ghbdtn ")
+    expect(h, "french: Russian word typed on French is fixed", "привет ", layout: ru)
+    reset(h, "école", selectAll: true); hotkey()
+    expect(h, "french: selection converts", "2сщду", layout: ru)
+    hotkey()
+    expect(h, "french: selection pressed again goes back", "école", layout: fr)
+
+    // With English enabled, a number next to its word is a number.
+    onMain { _ = enabledLayouts(installed: true).first { $0.id == abc }.map { TISEnableInputSource($0.source) } }
+    pause(800)
+    reset(h); select(ru); type("2glise ")
+    expect(h, "french: with English too, é is still fixed", "église ", layout: fr)
+    reset(h); select(ru); type("200items ")
+    expect(h, "french: with English too, a number before its word stays", "200items ", layout: abc)
+    reset(h); select(ru); type("test2 ")
+    expect(h, "french: with English too, a word with a number is left alone", "еуые2 ", layout: ru, settle: 800)
+
+    print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
+    return failures
+}
+
 /// The hotkey with ABC and Thai as the only layouts (RELAYOUT_E2E_THAI).
 func runThai(_ h: Harness, _ ids: [String]) -> Int {
     let thai = "com.apple.keylayout.Thai"
@@ -456,6 +505,7 @@ func runScenarios(_ h: Harness) -> Int {
         latin = l
         if asked("RELAYOUT_E2E_THAI") { return runThai(h, ids) }
         if asked("RELAYOUT_E2E_SPANISH") { return runSpanish(h, ids) }
+        if asked("RELAYOUT_E2E_FRENCH") { return runFrench(h, ids) }
     }
     guard let l = ids.first(where: { ["com.apple.keylayout.ABC", "com.apple.keylayout.US"].contains($0) }),
           let c = ids.first(where: { $0.contains("Russian") || $0.contains("Ukrainian") }) else {

@@ -312,8 +312,53 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertFalse(mapsToOtherScript("-", cur: abc, enabled: [abc, russianMac]))
         XCTAssertFalse(mapsToOtherScript("9", cur: abc, enabled: [abc, russianMac]))
         XCTAssertFalse(mapsToOtherScript(".", cur: russianPC, enabled: [russianPC, german]))   // German "-"
-        XCTAssertFalse(mapsToOtherScript("2", cur: russianPC, enabled: [russianPC, french]))   // AZERTY é
+        XCTAssertTrue(mapsToOtherScript("2", cur: russianPC, enabled: [russianPC, french]))    // AZERTY é
+        XCTAssertFalse(mapsToOtherScript("3", cur: russianPC, enabled: [russianPC, french]))   // AZERTY "
+        XCTAssertFalse(mapsToOtherScript("2", cur: russianPC, enabled: [russianPC, german]))
+        XCTAssertFalse(mapsToOtherScript("2", cur: abc, enabled: [abc, french]))               // same script
         XCTAssertFalse(mapsToOtherScript("\\", cur: russianPC, enabled: [russianPC, ukrainianPC]))   // ʼ: same script
+    }
+
+    /// Types `text` on the Russian layout with French enabled, as the platforms feed it.
+    private func typedWithFrench(_ text: String) -> (run: AutoRun, last: AutoRun.Event) {
+        var run = AutoRun(), last = AutoRun.Event.none
+        for c in text.map(String.init) {
+            last = run.feed(c, stroke: russianPC.charToStroke[c], mapsToLetter: { mapsToOtherScript($0, cur: russianPC, enabled: [russianPC, french]) })
+        }
+        return (run, last)
+    }
+
+    // French é è ç à are the 2 7 9 0 keys of AZERTY.
+    func testFrenchWordTypedOverTheDigitRowIsOneWord() {
+        for (typed, word) in [("2сщду", "école"), ("в2о0", "déjà"), ("акйт9йшы", "français")] {
+            let run = typedWithFrench(typed).run
+            XCTAssertEqual(run.hotkeyTarget.text, typed)
+            XCTAssertEqual(planRetype(typed, enabled: [russianPC, french], curIdx: 0, model: { _ in nil },
+                                      strokes: run.hotkeyStrokes)?.out, word)
+            XCTAssertEqual(typedWithFrench(typed + " ").last, .boundary(word: typed, trail: ""))
+            XCTAssertNotNil(autoWordCore(typed, src: russianPC, dst: french), typed)
+        }
+    }
+
+    func testNumbersStayNumbersNextToFrench() {
+        for w in ["2мг", "20", "2020", "7я", "90х", "2го"] { XCTAssertNil(autoWordCore(w, src: russianPC, dst: french), w) }
+        XCTAssertNil(planRetype("2020", enabled: [russianPC, french], curIdx: 0, model: { _ in nil }))
+    }
+
+    // "20" after a fixed word does not ride along with the next fix as "éà".
+    func testANumberBreaksTheShortWordChain() {
+        var run = AutoRun(), edits = EditLearning<Table>(), learned = LearnedWords(), chain: Table?
+        func word(_ w: String, fixed: Bool) -> Bool {
+            for c in (w + " ").map(String.init) {
+                _ = run.feed(c, stroke: russianPC.charToStroke[c], mapsToLetter: { mapsToOtherScript($0, cur: russianPC, enabled: [russianPC, french]) })
+            }
+            _ = evaluateBoundary(word: w, trail: "", cur: russianPC, enabled: [russianPC, french], run: &run, edits: &edits,
+                                 learned: &learned, chainTarget: &chain, excluded: { false }) { w, keys, _ in
+                fixed ? (french, transliterate(w, from: russianPC, to: french, strokes: keys), false, false) : nil }
+            return run.previous != nil
+        }
+        XCTAssertTrue(word("ифтыщку", fixed: true))
+        XCTAssertFalse(word("20", fixed: false))
     }
 
     // AZERTY has é on the "2" key: a number typed on Russian stays a number.

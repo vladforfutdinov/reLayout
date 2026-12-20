@@ -191,6 +191,14 @@ public func mapsToWordChar(_ w: Substring, src: LayoutMaps, dst: LayoutMaps,
     return false
 }
 
+/// True when `ch` is a digit whose key types a letter on the Latin `dst`: AZERTY "2" is é,
+/// so "2сщду" is "école". Part of a word only next to letters (`autoWordCore`).
+func digitTypesLetter(_ ch: Character, src: LayoutMaps, dst: LayoutMaps) -> Bool {
+    guard ch.isASCII, ch.isNumber, dst.script == .latin, src.script != .latin, let st = src.charToStroke[String(ch)],
+          let f = dst.strokeToChar[st]?.unicodeScalars.first else { return false }
+    return letterScript(f) == .latin
+}
+
 /// True when `ch`, typed on `src`, types a letter or a connector on `dst`, a layout of
 /// another script that is not Latin ("," is б, "\\" is ʼ, "9" is ต).
 func joinsWord(_ ch: Character, from src: LayoutMaps, to dst: LayoutMaps) -> Bool {
@@ -198,11 +206,11 @@ func joinsWord(_ ch: Character, from src: LayoutMaps, to dst: LayoutMaps) -> Boo
         && mapsToWordChar(String(ch)[...], src: src, dst: dst, connectors: true)
 }
 
-/// True when `ch`, typed on `cur`, joins a word on an enabled layout (`joinsWord`):
+/// True when `ch`, typed on `cur`, joins a word on an enabled layout (`joinsWord`, `digitTypesLetter`):
 /// word material for the typed-word run, not a boundary. A char that is itself a
 /// connector joins only mid-word.
 public func mapsToOtherScript<L: LayoutMaps>(_ ch: Character, cur: L, enabled: [L]) -> Bool {
-    !isWordConnector(ch) && enabled.contains { joinsWord(ch, from: cur, to: $0) }
+    !isWordConnector(ch) && enabled.contains { joinsWord(ch, from: cur, to: $0) || digitTypesLetter(ch, src: cur, dst: $0) }
 }
 
 // MARK: - Tokenize + per-word conversion
@@ -263,9 +271,12 @@ public func autoWordCore(_ w: String, src: LayoutMaps, dst: LayoutMaps) -> Subst
     for ch in w {
         if ch.isLetter { letters += 1 }
         else if isWordConnector(ch) { continue }
-        else if !mapsToWordChar(String(ch)[...], src: src, dst: dst, connectors: true) { return nil }
+        else if !mapsToWordChar(String(ch)[...], src: src, dst: dst, connectors: true),
+                !digitTypesLetter(ch, src: src, dst: dst) { return nil }
     }
     guard letters >= 2 else { return nil }
+    // "2мг" is a number with its unit, not "évu".
+    if letters < 3, let first = w.first, digitTypesLetter(first, src: src, dst: dst) { return nil }
     var core = Substring(w)
     while core.first?.isLetter == false { core = core.dropFirst() }
     while core.last?.isLetter == false { core = core.dropLast() }

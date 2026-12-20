@@ -51,7 +51,8 @@ public func evaluateBoundary<L: AutoLayout>(
         edits.leftAlone(word, cur: cur, enabled: enabled)
         // A short word the model reads as fine right after a chain word ("ot" in
         // "nf ot [fktgf") rides along with its reading in the chain's layout.
-        if wordBody(word) <= 2, run.previous != nil, let t = chainTarget {
+        // A number is not a word of the chain, though "20" is "éà" on AZERTY.
+        if wordBody(word) <= 2, !word.allSatisfy(\.isNumber), run.previous != nil, let t = chainTarget {
             run.bridge(raw: word + trail, out: transliterate(word + trail, from: cur, to: t, strokes: keys))
         } else {
             run.noCandidate()

@@ -44,7 +44,7 @@ Generate trigram models for ~40–60 languages of any alphabetic script (Latin, 
 
 ## Windows: check the typed word against the field before erasing it
 
-The hotkey's typed word is what the hook saw, not what the field took. A classic edit control that checks Thai sequences drops some keys (a mark with no consonant under it), so the two differ; for now Windows refuses a typed word that holds a script's own mark (`hasScriptMark` in `windows/main.swift`), which also refuses valid Thai words such as `ต่อ`.
+The hotkey's typed word is what the hook saw, not what the field took. A classic edit control that checks Thai sequences drops some keys (a mark with no consonant under it), so the two differ; for now Windows refuses a typed word that holds a script's own mark (`hasScriptMark`, defined in `Core/Engine.swift`, called in `windows/main.swift`), which also refuses valid Thai words such as `ต่อ`.
 
 **Why:** Thai typed on the Thai layout and meant as English works on macOS and by selection on Windows, but not as a typed word there.
 
@@ -70,7 +70,7 @@ Today Windows users download the installer or portable exe from the release page
 - **Scoop** — the brew-tap equivalent: an own bucket repo of JSON manifests, no review, per-user, no admin. Smaller audience.
 - **Chocolatey** — community repo with the slowest moderation (validator, test VM, VirusTotal, a human; days to weeks for the first versions). Runs elevated, which fits our per-user installer badly (an elevation under another admin account installs into that account's profile).
 
-**Steps:** winget first — the first manifest with `wingetcreate new` (x64 + arm64 installer URLs; Inno Setup and its silent switches are detected), tried locally with `winget install --manifest` in the VM (SmartScreen question answered there), then the PR; afterwards a CI step on `v*` tags (`vedantmgoyal9/winget-releaser`, a token for the `winget-pkgs` fork as a secret) opens the update PRs. Scoop next if wanted (bucket repo + `autoupdate`, or a CI push like the tap's). Chocolatey last. Signing (SignPath Foundation for open source, or Azure Trusted Signing) is a separate track and helps every channel.
+**Steps:** winget first — the first manifest with `wingetcreate new` (x64 + arm64 installer URLs; Inno Setup and its silent switches are detected), tried locally with `winget install --manifest` in the VM (SmartScreen question answered there), then the PR; afterwards a CI step on `v*` tags (`vedantmgoyal9/winget-releaser`, a token for the `winget-pkgs` fork as a secret) opens the update PRs. Scoop next if wanted (bucket repo + `autoupdate`, or a CI push like the tap's). Chocolatey last. Signing (a paid certificate or Azure Trusted Signing) is a separate track and helps every channel.
 
 ## Typo repair in the right layout ("чтото" → "что-то")
 

@@ -4,8 +4,6 @@ A tiny open-source menu-bar app that instantly retypes text typed in the wrong k
 
 **Website:** [relayout.forfutdinov.com](https://relayout.forfutdinov.com/)
 
-![reLayout in action: ghbdsn → Shift twice → привіт; auto-correct switched on (a dot on the menu bar icon) fixes Ящщь → Zoom as you type; Shift twice undoes a fix and it is learned; Terminal starts with reLayout off until the hotkey is allowed for it in per-app features; ⌃⌥A turns auto-correct off](assets/demo.gif)
-
 Typed `ghbdsn` instead of `привіт`? Press the hotkey — the word you just typed, or a selection, is retyped in the right layout, and the system input source switches too, so you can keep typing. Works with **any** installed layouts, not a hard-coded pair. macOS and Windows.
 
 ## Install
@@ -23,7 +21,7 @@ or download `reLayout.dmg` from the [latest release](https://github.com/vladforf
 ## Use
 
 1. Select the mistyped text — or select nothing right after typing a word to fix that word.
-2. Press the hotkey (default: **tap Shift twice**).
+2. Press the hotkey (default: **tap Shift twice**; on Windows, the left Shift).
 3. Press again right away (before typing or clicking anything else) to try the next layout, and once there's none left, to undo.
 
 Only words in the wrong layout are converted: `я сказал ghbdtn` → `я сказал привет`. A word split by a layout switch is fixed too: `ghj` + switch + `сто` → `просто`. Letters typed with an accent key convert both ways (`рфишефсшэщт` ↔ `habitación`), and so do the French é è ç à on the digit row (`2сщду` → `école`); numbers stay numbers.

@@ -106,7 +106,13 @@ jobs:
         run: ./scripts/build.sh            # signs with $SIGN_IDENTITY if set, else ad-hoc
 
       - name: Test
-        run: ./scripts/run-tests.sh
+        run: |
+          ./scripts/run-tests.sh
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            RELAYOUT_TEST_ARCH=x86_64 ./scripts/run-tests.sh
+          else
+            echo "::warning::no Rosetta on this runner: the Intel half is not tested"
+          fi
 
       - name: Notarize + staple (release only)
         if: env.RELEASE == 'true'

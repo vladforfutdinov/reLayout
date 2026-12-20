@@ -182,8 +182,11 @@ func appMenuTitles() -> [String] {
     func children(_ e: AXUIElement) -> [AXUIElement] { attr(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
     guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.executableURL?.lastPathComponent == "ReLayout" }),
           let bar = attr(AXUIElementCreateApplication(app.processIdentifier), "AXExtrasMenuBar") else { return [] }
-    return children(bar as! AXUIElement).flatMap(children).flatMap(children)
-        .compactMap { attr($0, kAXTitleAttribute) as? String }.filter { !$0.isEmpty }
+    // macOS 12 lists a menu's items only while it is open: the icon's tooltip says the same.
+    let icons = children(bar as! AXUIElement)
+    return (icons.flatMap(children).flatMap(children).compactMap { attr($0, kAXTitleAttribute) as? String }
+            + icons.compactMap { attr($0, kAXHelpAttribute) as? String } + icons.map { _ in "icon" })
+        .filter { !$0.isEmpty }
 }
 
 func expectMenu(_ name: String, hint: Bool) {
@@ -702,10 +705,11 @@ func runScenarios(_ h: Harness) -> Int {
 
     // An app left without letting go of Secure Input is named in the menu until it does.
     expectMenu("Secure Input hint: none while its holder is in front", hint: false)
-    // Not `open -a`: with no Finder window it opens one, which stays after the run.
-    onMain { _ = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate() }
+    // The test window steps back: whatever comes forward, the holder is no longer in front.
+    // Bringing Finder forward instead opened a window (`open -a`) or failed on macOS 12.
+    onMain { NSApp.hide(nil) }
     for _ in 0..<60 where onMain({ NSApp.isActive }) { pause(50) }
-    if onMain({ NSApp.isActive }) { failures += 1; print("FAIL  Secure Input hint: Finder did not come to the front") }
+    if onMain({ NSApp.isActive }) { failures += 1; print("FAIL  Secure Input hint: the test window stayed in front") }
     expectMenu("Secure Input hint: shown once the holder is left", hint: true)
     onMain { _ = DisableSecureEventInput() }
     expectMenu("Secure Input hint: gone when the mode ends", hint: false)

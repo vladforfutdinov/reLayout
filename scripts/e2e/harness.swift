@@ -29,6 +29,7 @@ final class Harness: NSObject, NSApplicationDelegate {
     var text: NSTextView!
     var secure: NSSecureTextField!
     var marked: MarkedSecureView!
+    var returns: [Bool] = []   // every Return the window got: was Shift down
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let scroll = NSTextView.scrollableTextView()
@@ -57,6 +58,10 @@ final class Harness: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(text)
         NSApp.activate(ignoringOtherApps: true)
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            if e.keyCode == 36 { self.returns.append(e.modifierFlags.contains(.shift)) }
+            return e
+        }
         Thread { exit(Int32(min(runScenarios(self), 125))) }.start()
     }
 }
@@ -226,6 +231,13 @@ func expect(_ h: Harness, _ name: String, _ want: String, layout: String? = nil,
         print("FAIL  \(name)\n      want \(want.debugDescription)\(layout.map { " on \($0)" } ?? "")\(offLatin ? " off \(latin)" : "")"
               + "\n      got  \(got.debugDescription) on \(lay)")
     }
+}
+
+func expectReturns(_ h: Harness, _ name: String, _ count: Int, shift: Bool) {
+    let got = onMain { h.returns }
+    if got == Array(repeating: shift, count: count) { return print("PASS  \(name)") }
+    failures += 1
+    print("FAIL  \(name)\n      want \(count) with Shift \(shift)\n      got  \(got)")
 }
 
 /// Types `text` and a space, then waits until the field has not changed for `quiet`
@@ -468,6 +480,17 @@ func runScenarios(_ h: Harness) -> Int {
 
     reset(h); type("ltkfq! ")   // "!" is not a letter there: it trails the word
     expect(h, "auto: punctuation after the word", "делай! ", offLatin: true)
+
+    for (name, flags, pair) in [("Return", CGEventFlags(), ("gjujlf", "погода")),
+                                ("Shift+Return", .maskShift, ("rfhnf", "карта"))] {
+        reset(h); onMain { h.returns = [] }
+        type(pair.0); key(36, flags: flags)
+        expect(h, "enter: \(name), word above is fixed", pair.1 + "\n", offLatin: true)
+        expectReturns(h, "enter: \(name) typed again as it was", 2, shift: !flags.isEmpty)
+        onMain { h.returns = [] }; hotkey()
+        expect(h, "enter: undo after \(name)", pair.0 + "\n", layout: latin)
+        expectReturns(h, "enter: undo types a real \(name)", 1, shift: !flags.isEmpty)
+    }
 
     reset(h); type("d ljhjut ")
     expect(h, "auto: short word rides with the next one", "в дороге ", offLatin: true)

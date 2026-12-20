@@ -265,6 +265,7 @@ private struct HotkeyDetector {
 private var detectors = [HotkeyDetector(message: WM_RETYPE), HotkeyDetector(message: WM_TOGGLE_AUTO)]
 
 private var captureHeld: UINT = 0, capturePeak: UINT = 0
+private var captureSpoiled = false   // a refused key came while modifiers were held: their release is no tap
 // Bumped by each start and cancel: a result posted to the UI thread from an earlier
 // capture (Settings closed meanwhile) is dropped, not saved.
 private var captureSession = 0
@@ -277,13 +278,29 @@ private func deliverCapture(_ body: @escaping () -> Void) {
 
 private func endCapture() {
     capturing = false; captureDone = nil; captureLive = nil; captureHeld = 0; capturePeak = 0
+    captureSpoiled = false
 }
 
-private func handleCapture(_ vk: UINT, down: Bool, up: Bool) {
+/// Keys that type, edit or move the caret: as a hotkey without Ctrl, Alt or Win they
+/// would stop working everywhere. F-keys, Pause and the like may stand alone.
+private func needsModifier(_ vk: UINT) -> Bool {
+    switch vk {
+    case 0x08, 0x09, 0x0D, 0x1B, 0x20...0x28, 0x2D, 0x2E,  // Backspace Tab Enter Esc Space…Down Insert Delete
+         0x30...0x39, 0x41...0x5A, 0x60...0x6F, 0xBA...0xE2: return true   // digits, letters, numpad, OEM
+    default: return false
+    }
+}
+
+/// - Returns: true to keep the key from the app.
+private func handleCapture(_ vk: UINT, down: Bool, up: Bool) -> Bool {
     if down {
         if !isModifierVK(vk) {
-            // a real key -> combo with whatever modifiers are held
             let cb = captureDone, mods = currentMods()
+            if mods & ~4 /* MOD_SHIFT */ == 0, needsModifier(vk) {
+                captureSpoiled = captureHeld != 0
+                return vk != 0x1B && vk != 0x09   // Esc closes Settings, Tab leaves the field
+            }
+            // a real key -> combo with whatever modifiers are held
             endCapture()
             deliverCapture { cb?(mods, vk) }
         } else {
@@ -298,11 +315,20 @@ private func handleCapture(_ vk: UINT, down: Bool, up: Bool) {
         // Don't test GetAsyncKeyState here: during this key's own keyUP it still
         // reports as down.
         captureHeld &= ~modFlag(vk)
-        guard captureHeld == 0 else { return }
+        guard captureHeld == 0 else { return false }
+        if captureSpoiled {
+            captureSpoiled = false; capturePeak = 0
+            let live = captureLive
+            deliverCapture { live?(L("win.pressKey")) }
+            return false
+        }
         let peak = capturePeak, cb = captureDone
         endCapture()
         deliverCapture { if peak.nonzeroBitCount > 1 { cb?(peak, chordVK) } else { cb?(0, vk) } }
     }
+    // Swallow the recorded key, not modifiers: a blocked key never reaches
+    // GetAsyncKeyState, which currentMods() reads.
+    return !isModifierVK(vk)
 }
 
 #if DEBUG
@@ -339,10 +365,7 @@ private let llProc: HOOKPROC = { nCode, wParam, lParam in
             let down = (m == UINT(WM_KEYDOWN) || m == UINT(WM_SYSKEYDOWN))
             let up   = (m == UINT(WM_KEYUP)   || m == UINT(WM_SYSKEYUP))
             if capturing {
-                handleCapture(vk, down: down, up: up)
-                // Swallow the recorded key, not modifiers: a blocked key never
-                // reaches GetAsyncKeyState, which currentMods() reads.
-                if !isModifierVK(vk) { return 1 }
+                if handleCapture(vk, down: down, up: up) { return 1 }
                 return CallNextHookEx(nil, nCode, wParam, lParam)
             }
             // Every detector sees the key: a tap of one is interrupted by the other's keys.
@@ -361,7 +384,8 @@ private let llProc: HOOKPROC = { nCode, wParam, lParam in
                 // AltGr is Ctrl+Alt together and types characters; either alone, or
                 // Win, makes the key a command.
                 if autoFeed(vk: vk, scan: WORD(truncatingIfNeeded: info.scanCode),
-                            shortcut: win || ctrl != alt, shift: mods & 4 != 0, altgr: ctrl && alt) {
+                            shortcut: win || ctrl != alt, shift: mods & 4 != 0,
+                            ctrl: ctrl && !alt && !win, altgr: ctrl && alt) {
                     return 1
                 }
             }

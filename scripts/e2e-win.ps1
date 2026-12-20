@@ -4,7 +4,7 @@
 # session, then restores HKCU\Software\reLayout and whatever reLayout was running.
 # Works from an SSH session: both programs start as interactive scheduled tasks.
 # Hands off the VM's keyboard and mouse while it runs.
-# -Trace: also turn on the dev build's key log and print it on failure.
+# -Trace: also turn on the dev build's key log; print what the app did, and the log on failure.
 # -Spell: run with the spell-check option on, plus the scenarios only it decides.
 # -Thai: the Thai pass instead (en-US + Thai Kedmanee alone for its duration).
 param([switch]$Trace, [switch]$Spell, [switch]$Thai)
@@ -72,8 +72,8 @@ try {
         $out = if (Test-Path $log) { Get-Content $log -Raw -Encoding utf8 } else { '' }
     } until ($out -match '(?m)^(all passed|\d+ failed|ABORT|SKIP)' -or (Get-Date) -gt $deadline)
     Write-Output $out
-    # Stalls of reLayout's hook thread, logged in any run: Windows skips a hook past its timeout.
-    if ($Trace -and (Test-Path $keyLog)) { Select-String -Path $keyLog -Pattern ' slow ' -Encoding utf8 | ForEach-Object Line }
+    # What the app did, and stalls of its hook thread: Windows skips a hook past its timeout.
+    if ($Trace -and (Test-Path $keyLog)) { Select-String -Path $keyLog -Pattern ' slow |action: ' -Encoding utf8 | ForEach-Object Line }
     if ($out -notmatch '(?m)^all passed') {
         $failed = $true
         if ($Trace -and (Test-Path $keyLog)) { "--- key log ---"; $lines = Get-Content $keyLog -Encoding utf8

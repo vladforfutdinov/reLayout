@@ -1,3 +1,7 @@
+/// How `Conversion.original` and `typed` carry a Shift+Return: typed back as a plain
+/// Return it would send the message in a chat.
+public let shiftReturn = "\u{2028}"
+
 /// A conversion just typed (by the hotkey or auto mode), kept so that the next
 /// hotkey press can retype the original into the next layout or put it back.
 /// `Src` is how a platform names the layout to return to, `Dst` a layout it types in.

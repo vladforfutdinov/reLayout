@@ -4,6 +4,20 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.4.3 — Windows caught up with macOS: Shift+Enter, held modifiers, bare-letter hotkeys
+
+- Found by comparing the two apps for rules that could move to `Core/`. Little was left to move; three places had drifted instead, all on Windows.
+- Shift+Enter: the Enter fix typed its Return again without Shift (since `5bcf39e`, v1.3.0), so in a chat the message could be sent. Undo had the same fault on both platforms. The press-again record now carries a Shift+Return as U+2028 (`shiftReturn`), typed back as the real key.
+- macOS undo after an Enter fix typed "\r" as text, not as a Return key: `"\r\n\t".contains("\r")` is false in Swift, where "\r\n" is one Character.
+- Held modifiers: the auto fix and the Enter fix did not wait for them, and a Shift still down typed the fix in capitals ("СВЕТ " for "cdtn "). They wait now, as on macOS. Past ~1.2 s the word is left as typed. If a key or a click reached the app during the wait, the fix is dropped: its Backspaces would erase text at the new caret. `conversionMark` does not serve for that check, held keys bump it too, and fast typing would cancel fixes; `caretMayHaveMoved` counts only what went through.
+- Ctrl shortcuts during a fix went into the gate as plain keys and came back as letters (Ctrl+V typed "v"). They are held in order now and replayed as shortcuts, and whatever follows one waits behind it. Rejected: letting them through, since Ctrl+A would overtake a held letter, which then replaces the whole field. Alt and Win shortcuts do go through.
+- Hotkey recorder: a bare letter or Shift+letter could become the hotkey and then typed nowhere. Keys that type, edit or move the caret need Ctrl, Alt or Win; F-keys and Pause may stand alone (owner's choice; macOS still refuses bare F-keys).
+- The list of languages and words for the spell-checker warm-up moved to Core (`spellWarmUp`); Windows now warms suggestions too, through one request of its own (`relayout_spell_warm`), since a cold check can outlast the 40 ms a normal call waits. The Settings question "is there a dictionary" waits for a running warm-up instead of reading "busy" as "no", and no longer runs on the hook thread, where it could hold every key for seconds.
+- Measured on the way, why a word is now and then left unfixed in the Windows e2e, on the old code too: auto-correct does nothing until the password-field question is answered (by design), and UI Automation answered it in up to 2.5 s. The dev build's trace says so now (`password check: slow`), and `e2e-win.ps1 -Trace` prints what the app did.
+- Results on the final code: macOS VM 50 passed, Thai 22; Windows VM plain 45 of 45 in two runs of three, Thai 22. The third lost two scenarios to one 1375 ms password answer: the word stayed unfixed, and its next appearance was then learned as `keep`. On the old code the scenarios for these bugs fail: 4 on macOS, 6 on Windows.
+- The Windows VM has only the English dictionary: the two typo-repair scenarios of `-Spell` fail there on the old code too, and the warm-up of Russian and Ukrainian suggestions is not tested.
+- Not done: macOS has the same moved-caret gap during its wait. The hotkey plan and its alternatives (about 15 equal lines in each app) are the one move to Core still worth making.
+
 ## After v1.4.3 — spell checker warmed up at launch (macOS)
 
 - In the dev trace of 2026-12-12 the first word after launch waited 981 ms, 944 of them in two spell checks. `warmSpellChecker` now loads the dictionaries of the enabled layouts' languages on a background queue: at launch, and when auto-correct or the spell-check option is switched on. Windows already did this.

@@ -2641,7 +2641,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         typeKey("\r", flags: flags)
         usleep(autoLandPause)
         DispatchQueue.main.sync { _ = self.selectLayout(target) }
-        recordConversion(Conv(original: original + "\r", typed: text + "\r",
+        let brk = flags.contains(.maskShift) ? shiftReturn : "\r"
+        recordConversion(Conv(original: original + brk, typed: text + brk,
                                     src: srcSource,
                                     autoWords: [learnedKey(word)]))
     }
@@ -2791,6 +2792,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     private func typeKey(_ s: String, flags: CGEventFlags) {
         switch s {
         case "\r", "\n": postKey(CGKeyCode(kVK_Return), flags)
+        case shiftReturn: postKey(CGKeyCode(kVK_Return), .maskShift)
         case "\t": postKey(CGKeyCode(kVK_Tab), flags)
         default: typeUnicode(s)
         }
@@ -3028,16 +3030,20 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         DispatchQueue.main.sync { if self.autoMode { self.unlearn(last) } }   // UserDefaults: main thread
         eraseBack(typedUnits(last.typed).count)
         // A Return/Tab boundary goes back as the real key, like it was typed.
-        if let b = last.original.last, "\r\n\t".contains(b) {
+        if let b = last.original.last.map(String.init), ["\r", "\t", shiftReturn].contains(b) {
             typeUnicode(String(last.original.dropLast()))
-            typeKey(String(b), flags: [])
+            typeKey(b, flags: [])
         } else {
             typeUnicode(last.original)
         }
         usleep(landPause)
         // The restored text stays the hotkey's target as a whole (engine `remember`:
         // not fed through the word buffer, which would split it at punctuation).
-        DispatchQueue.main.sync { _ = TISSelectInputSource(last.src); self.autoRun.remember(last.original) }
+        // Not a Shift+Return: typed again as text it would not break the line.
+        DispatchQueue.main.sync {
+            _ = TISSelectInputSource(last.src)
+            if last.original.hasSuffix(shiftReturn) { self.autoRun.reset() } else { self.autoRun.remember(last.original) }
+        }
     }
 
     // Insert a string by synthesizing per-character Unicode key events. A line

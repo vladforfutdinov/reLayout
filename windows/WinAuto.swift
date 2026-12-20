@@ -33,8 +33,9 @@ private var lastFocus: HWND?
 
 // While a fix is in flight, typed keys are held and replayed afterwards (engine
 // `KeyGate`) — otherwise they would land between our backspaces and our retype.
-private typealias HeldKey = (vk: UINT, scan: WORD, shift: Bool)
+private typealias HeldKey = (vk: UINT, scan: WORD, shift: Bool, ctrl: Bool)
 private var gate = KeyGate<HeldKey>()
+private var caretMayHaveMoved = false   // a click or a key that moves the caret reached the app since the gate closed
 private var correcting: Bool { gate.isClosed }
 private func seconds() -> Double { Double(GetTickCount64()) / 1000 }
 
@@ -204,27 +205,35 @@ func autoModeActive() -> Bool { onHook { autoEnabled } && WinLayout.crossScriptA
 ///   - shortcut: Ctrl or Alt alone, or Win, is held — a command, not text. AltGr
 ///     (Ctrl+Alt together) types characters and is not a shortcut.
 ///   - shift: Shift is held, so a re-sent boundary keeps it.
+///   - ctrl: the shortcut is made with Ctrl, not Alt or Win: during a fix it waits its turn.
 ///   - altgr: Ctrl+Alt is held: the stroke's third layer in `WinLayout`.
 /// - Returns: true when the key must not reach the app — it is either held while a
 ///   fix is in flight, or the boundary key that the fix will retype itself.
 ///   - typed: what the key types, when already worked out (a replayed held key).
 ///   - replayed: a held key fed after its fix: it is not held again.
-func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, altgr: Bool = false, typed: String? = nil,
-              replayed: Bool = false) -> Bool {
+func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, ctrl: Bool = false, altgr: Bool = false,
+              typed: String? = nil, replayed: Bool = false) -> Bool {
     if correcting, !replayed {
-        if vk == vkBack, gate.backspace(wide: shortcut) { return true }
-        if vk == vkBack, shortcut { run.backspace(wide: true); return false }   // the held keys are dropped
-        guard let cur = WinLayout.current(),
-              !character(vk, scan, cur).isEmpty || vk == vkSpace || vk == vkTab else { return false }
-        switch gate.key((vk, scan, shift), at: seconds()) {
+        if isModifierVK(vk) { return false }
+        // Behind a held Ctrl shortcut every key waits its turn: Ctrl+C, Delete.
+        let ordered = gate.held.contains { $0.ctrl }, navigation = navigationVKs.contains(vk)
+        if vk == vkBack, !ordered, gate.backspace(wide: shortcut) { return true }
+        if shortcut && !ctrl || !ordered && (navigation || shortcut && vk == vkBack) {
+            caretMayHaveMoved = true
+            run.reset()
+            return false
+        }
+        guard shortcut || navigation || vk == vkSpace || vk == vkTab
+                || WinLayout.current().map({ !character(vk, scan, $0).isEmpty }) == true else { return false }
+        switch gate.key((vk, scan, shift, ctrl), at: seconds()) {
         case .pass: break
         case .hold: return true
         case .release(let keys):
             // The fix is stuck: it must not run late at a moved caret, and nothing
             // typed is lost — the held keys and this one go out as typed.
-            queued = nil; enterJob = nil
+            queued = nil; enterJob = nil; caretMayHaveMoved = true
             run.reset()
-            for k in keys { sendKeyTap(Int32(k.vk), shift: k.shift) }
+            for k in keys { sendKeyTap(Int32(k.vk), shift: k.shift, ctrl: k.ctrl) }
             return true
         }
     }
@@ -287,8 +296,11 @@ func autoFeed(vk: UINT, scan: WORD, shortcut: Bool, shift: Bool, altgr: Bool = f
 /// Asks the UI thread whether the focused control is a password field; the answer
 /// lands in `password`.
 private func askPasswordField(_ n: Int) {
+    let asked = GetTickCount64()
     let sent = postToUI {
         let yes = focusIsPasswordField()
+        let ms = GetTickCount64() - asked
+        if ms > 100 { dwatch("password check: slow, \(ms) ms") }
         onHook { if let again = password.answered(yes, for: n) { askPasswordField(again) } }
     }
     if !sent { password.unsent() }
@@ -302,6 +314,7 @@ private var chainTarget: WinLayout?   // layout of the last auto candidate, for 
 
 private func evaluate(word: String, trail: String, boundary: Int32, shift: Bool, cur: WinLayout) -> Bool {
     let before = learned
+    if password.pending { dwatch("auto: word ended before the password check answered") }
     let (action, lessons) = evaluateBoundary(
         word: word, trail: trail, cur: cur, enabled: WinLayout.installedList(),
         run: &run, edits: &edits, learned: &learned, chainTarget: &chainTarget,
@@ -318,7 +331,7 @@ private func evaluate(word: String, trail: String, boundary: Int32, shift: Bool,
         return false
     case .fix(let fix, let target):
         queued = QueuedFix(fix: fix, boundary: boundary, shift: shift, target: target, src: cur)
-        gate.close(at: seconds())
+        gate.close(at: seconds()); caretMayHaveMoved = false
         PostMessageW(trayWindow(), WM_AUTOFIX, 0, 0)
         return true
     }
@@ -425,7 +438,7 @@ private func enterFollowUp(word: String, trail: String, cur: WinLayout, shift: B
                                                        cur: cur, enabled: WinLayout.installedList()) })
     else { return false }
     enterJob = EnterJob(word: plan.original, text: plan.text, target: plan.target, src: cur, shift: shift)
-    gate.close(at: seconds())
+    gate.close(at: seconds()); caretMayHaveMoved = false
     PostMessageW(trayWindow(), WM_AUTOENTER, 0, 0)
     return true
 }
@@ -442,10 +455,12 @@ func runAutoEnter() {
     guard let after = awaitSettledField(before: before, read: readFieldSnapshot,
                                         wait: { pumpWait(DWORD($0)) }),
           enterOutcome(before: before, after: after, word: job.word) == .newline else { return }
+    guard waitModifiersReleased(), !onHook({ caretMayHaveMoved }) else { return }   // else as in runAutoFix
     sendBackspaces(typedUnits(job.word).count + 1)   // the word and the line break
     guard typeText(job.text, in: job.target) else { return }   // also leaves target active
-    sendKeyTap(Int32(vkReturn))
-    recordConversion(original: job.word + "\r", typed: job.text + "\r", src: job.src, since: mark,
+    sendKeyTap(Int32(vkReturn), shift: job.shift)
+    let brk = job.shift ? shiftReturn : "\r"
+    recordConversion(original: job.word + brk, typed: job.text + brk, src: job.src, since: mark,
                      autoWords: [learnedKey(job.word)])
 }
 
@@ -455,6 +470,16 @@ func runAutoFix() {
     guard let job = onHook({ () -> QueuedFix? in defer { queued = nil }; return queued }) else { return finishFix() }
     defer { finishFix(afterTab: job.boundary == Int32(vkTab)) }
     let mark = conversionMark()
+    // Give up when a modifier stays held (Shift would capitalize the fix), or when a key or
+    // a click reached the app meanwhile: the caret may have moved, and the Backspaces would
+    // erase other text. The word stays as typed, so nothing is to be learned from it.
+    let released = waitModifiersReleased(), inPlace = !onHook { caretMayHaveMoved }
+    guard released, inPlace else {
+        dwatch("auto fix dropped: modifiers released=\(released), caret in place=\(inPlace)")
+        onHook { run.reset(); edits = EditLearning() }
+        if inPlace { sendKeyTap(job.boundary, shift: job.shift) }
+        return
+    }
     dwatch("auto fix erase=\(job.fix.erase) len=\(job.fix.text.count)")
     sendBackspaces(job.fix.erase)
     guard typeText(job.fix.text, in: job.target) else { return }   // also leaves target active
@@ -490,6 +515,11 @@ private func finishFix(afterTab: Bool = false) {
         guard let key = gate.nextToReplay(at: seconds()) else { gate.open(); return nil }
         return key
     }) {
+        if key.ctrl {
+            onHook { run.reset(); edits.edit(); password.invalidate() }   // it may edit, move the caret or the focus
+            sendKeyTap(Int32(key.vk), shift: key.shift, ctrl: true)
+            continue
+        }
         if key.vk == vkReturn {
             // No Enter follow-up here: its "before" read would race this very key.
             resetAutoBuffer()
@@ -503,7 +533,7 @@ private func finishFix(afterTab: Bool = false) {
         if onHook({ autoFeed(vk: key.vk, scan: key.scan, shortcut: false, shift: key.shift, typed: text, replayed: true) }) {
             return   // that key started another fix; the rest stays held for it to replay
         }
-        if text.isEmpty || key.vk == vkSpace || key.vk == vkTab || key.vk == vkBack {
+        if text.isEmpty || key.vk == vkSpace || key.vk == vkTab || key.vk == vkBack || navigationVKs.contains(key.vk) {
             sendKeyTap(Int32(key.vk), shift: key.shift)   // apps act on these keys, not on their text
             // Focus may move with a Tab, and a read right after it could still see the
             // old field: unknown until the next typed word asks again.
@@ -523,6 +553,7 @@ private let mouseProc: HOOKPROC = { nCode, wParam, lParam in
     if nCode == 0, wParam == WPARAM(WM_LBUTTONDOWN) || wParam == WPARAM(WM_RBUTTONDOWN)
         || wParam == WPARAM(WM_MBUTTONDOWN) {
         resetAutoBuffer()
+        caretMayHaveMoved = true
         forgetConversion()
         edits.edit()
         interruptHotkeyTaps()

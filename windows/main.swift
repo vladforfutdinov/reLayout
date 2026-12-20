@@ -135,9 +135,12 @@ private func performUndo(_ last: WinConversion) {
     unlearn(last)
     resetAutoBuffer()
     sendBackspaces(typedUnits(last.typed).count)
-    // The original goes back in its own layout, which also stays active. A Tab
-    // boundary goes back as the real key, like it was typed.
-    if last.original.last == "\t" {
+    // The original goes back in its own layout, which also stays active. A Tab or
+    // Shift+Enter boundary goes back as the real key, like it was typed.
+    if last.original.hasSuffix(shiftReturn) {
+        guard typeText(String(last.original.dropLast()), in: last.src) else { return }
+        return sendKeyTap(VK_RETURN, shift: true)
+    } else if last.original.last == "\t" {
         guard typeText(String(last.original.dropLast()), in: last.src) else { return }
         sendKeyTap(VK_TAB)
     } else {

@@ -20,11 +20,12 @@ let scans: [Character: WORD] = [
 /// Typed with Shift: the key it is on.
 let shifted: [Character: Character] = ["!": "1"]
 let scanCtrl: WORD = 0x1D, scanAlt: WORD = 0x38, scanLShift: WORD = 0x2A
-let scanRShift: WORD = 0x36, scanEquals: WORD = 0x0D, scanBackspace: WORD = 0x0E
+let scanHome: WORD = 0x47, scanRShift: WORD = 0x36, scanEquals: WORD = 0x0D, scanBackspace: WORD = 0x0E
 
 var mainWindow: HWND?
 var edit: HWND?
 var password: HWND?   // an ES_PASSWORD EDIT below the RichEdit
+var returns: [Bool] = []   // every Return the window got: was Shift down
 var uiThread: DWORD = 0
 
 func pause(_ ms: DWORD) { Sleep(ms) }
@@ -155,6 +156,45 @@ func expect(_ name: String, _ want: String, cyrillic: Bool? = nil, language: Int
               + (language.map { " on \(String($0, radix: 16))" } ?? "")
               + "\n      got  \(got.debugDescription) on \(String(lay, radix: 16))")
     }
+}
+
+func findWindow(_ cls: String) -> HWND? { cls.withCString(encodedAs: UTF16.self) { FindWindowW($0, nil) } }
+
+/// Records a hotkey in the app's own Settings window: a key that types needs Ctrl, Alt or Win.
+func recorderScenarios() {
+    let idHotkeyField: Int32 = 105   // windows/WinSettings.swift
+    PostMessageW(findWindow("ReLayoutTrayWnd"), UINT(WM_COMMAND), 1 /* menuSettings */, 0)
+    for _ in 0..<300 where findWindow("ReLayoutSettingsWnd") == nil { pause(50) }   // cold dictionaries: seconds
+    pause(500)
+    guard let settings = findWindow("ReLayoutSettingsWnd"), let field = GetDlgItem(settings, idHotkeyField) else {
+        failures += 1
+        return say("FAIL  recorder: no Settings window (tray \(findWindow("ReLayoutTrayWnd") != nil), settings \(findWindow("ReLayoutSettingsWnd") != nil))")
+    }
+    func record() -> String {
+        SendMessageW(settings, UINT(WM_COMMAND), WPARAM(idHotkeyField), LPARAM(Int(bitPattern: field)))
+        pause(200)
+        return fieldText(field)
+    }
+    func check(_ name: String, _ ok: Bool) {
+        if ok { return say("PASS  \(name)") }
+        failures += 1
+        say("FAIL  \(name)\n      got  \(fieldText(field).debugDescription)")
+    }
+    let prompt = record()
+    type("a"); pause(300)
+    check("recorder: a letter alone is refused", fieldText(field) == prompt)
+    _ = record(); type("A"); pause(700)   // past the double-tap window: Shift's release is no tap either
+    let f9: WORD = 0x43
+    key(f9, down: true); key(f9, down: false); pause(300)
+    check("recorder: Shift+letter refused, F9 alone taken", fieldText(field) == "F9")
+    SendMessageW(settings, UINT(WM_CLOSE), 0, 0)
+}
+
+func expectReturns(_ name: String, _ count: Int, shift: Bool) {
+    let got = returns
+    if got == Array(repeating: shift, count: count) { return say("PASS  \(name)") }
+    failures += 1
+    say("FAIL  \(name)\n      want \(count) with Shift \(shift)\n      got  \(got)")
 }
 
 func loadLayout(_ klid: String) -> HKL? {
@@ -399,6 +439,43 @@ func runScenarios() -> Int32 {
     reset(); type(hello.0 + "\r")
     expect("enter: word above the new line is fixed", hello.1 + "\n", cyrillic: true)
 
+    // Shift still held when the fix starts: it must neither capitalize the fix nor get lost
+    // on the Return typed again (a plain one sends the message in a chat).
+    reset(); type(world.0); key(scanRShift, down: true); type(" "); pause(400); key(scanRShift, down: false)
+    expect("auto: Shift held over the fix", world.1 + " ", cyrillic: true)
+
+    // The next word's capital, typed while the fix waits for that Shift.
+    reset(); type("pbvf H"); type("b")
+    expect("auto: a capital typed right after the word", "зима Ри", cyrillic: true)
+
+    // Held for good: the word stays, the space is not lost.
+    reset(); type(world.0); key(scanRShift, down: true); type(" "); pause(2600); key(scanRShift, down: false)
+    expect("auto: Shift never released, word left alone", world.0 + " ", cyrillic: false)
+
+    // The caret leaves while the fix waits: nothing is erased where it went.
+    reset("ab "); type("ljhjuf"); key(scanRShift, down: true); type(" "); pause(100)
+    key(scanHome, down: true, extended: true); key(scanHome, down: false, extended: true)
+    pause(200); key(scanRShift, down: false)
+    expect("auto: caret moved before the fix, text stays", "ab ljhjuf", cyrillic: false, settle: 800)
+
+    reset(); returns = []
+    type(milk.0); key(scanRShift, down: true); type("\r"); pause(600); key(scanRShift, down: false)
+    expect("enter: Shift+Enter, word above is fixed", milk.1 + "\n", cyrillic: true)
+    expectReturns("enter: Shift+Enter stays Shift+Enter", 2, shift: true)
+    returns = []; hotkey()
+    expect("enter: undo of the Shift+Enter fix", milk.0 + "\n", cyrillic: false)
+    expectReturns("enter: undo keeps Shift+Enter", 1, shift: true)
+
+    // Typed while the Enter fix waits for the field: a letter, then a shortcut, in that order.
+    reset(); type("pbvf\rd"); key(scanCtrl, down: true); key(scans["a"]!, down: true); key(scans["a"]!, down: false)
+    key(scanCtrl, down: false)
+    expect("enter: Ctrl+A during the fix is no letter", "зима\nв", cyrillic: true, settle: 800)
+    reset(); type("vbh\r"); key(scanCtrl, down: true); key(scans["a"]!, down: true); key(scans["a"]!, down: false)
+    key(scanCtrl, down: false); type("\u{8}")
+    expect("enter: Ctrl+A, Backspace during the fix clears the field", "", cyrillic: true, settle: 800)
+
+    recorderScenarios()   // last: it changes the hotkey
+
     say(failures == 0 ? "\nall passed" : "\n\(failures) failed")
     return Int32(failures)
 }
@@ -461,6 +538,13 @@ _ = worker
 
 var msg = MSG()
 while GetMessageW(&msg, nil, 0, 0) {
+    if msg.message == UINT(WM_KEYDOWN), msg.wParam == WPARAM(VK_RETURN) {
+        returns.append(GetKeyState(VK_SHIFT) < 0)
+        if returns.last == true {   // a new line, as in a chat; RichEdit's own is a vertical tab
+            "\r".withCString(encodedAs: UTF16.self) { _ = SendMessageW(edit, UINT(EM_REPLACESEL), 1, LPARAM(Int(bitPattern: $0))) }
+            continue
+        }
+    }
     TranslateMessage(&msg)
     DispatchMessageW(&msg)
 }

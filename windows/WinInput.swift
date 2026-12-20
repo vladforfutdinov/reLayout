@@ -20,7 +20,7 @@ private func keyEvent(vk: WORD, scan: WORD, flags: DWORD) -> INPUT {
 private func vkEvent(_ vk: Int32, up: Bool = false) -> INPUT {
     let scan = WORD(truncatingIfNeeded: MapVirtualKeyW(UINT(vk), 0 /* MAPVK_VK_TO_VSC */))
     var flags: DWORD = up ? DWORD(KEYEVENTF_KEYUP) : 0
-    if [VK_HOME, VK_END, VK_LEFT, VK_RIGHT, VK_LWIN, VK_RWIN, VK_RMENU, VK_RCONTROL].contains(vk) {
+    if [VK_HOME, VK_END, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT, VK_INSERT, VK_DELETE, VK_LWIN, VK_RWIN, VK_RMENU, VK_RCONTROL].contains(vk) {
         flags |= DWORD(KEYEVENTF_EXTENDEDKEY)
     }
     return keyEvent(vk: WORD(vk), scan: scan, flags: flags)
@@ -143,10 +143,15 @@ func sendBackspaces(_ count: Int) {
 }
 
 /// Presses one key, as the app expects it (Space/Tab act on the key, not on text).
-/// - Parameter shift: Shift as it was when the key was typed (Shift+Tab, Shift+Enter),
-///   whatever the user holds now; a Shift held now is pressed again afterwards.
-func sendKeyTap(_ vk: Int32, shift: Bool = false) {
-    let tap = [vkEvent(vk), vkEvent(vk, up: true)]
+/// - Parameters:
+///   - shift: Shift as it was when the key was typed (Shift+Tab, Shift+Enter),
+///     whatever the user holds now; a Shift held now is pressed again afterwards.
+///   - ctrl: the key was a Ctrl shortcut.
+func sendKeyTap(_ vk: Int32, shift: Bool = false, ctrl: Bool = false) {
+    var tap = [vkEvent(vk), vkEvent(vk, up: true)]
+    if ctrl, (Int(GetAsyncKeyState(VK_CONTROL)) & 0x8000) == 0 {
+        tap = [vkEvent(VK_CONTROL)] + tap + [vkEvent(VK_CONTROL, up: true)]
+    }
     switch (shift, (Int(GetAsyncKeyState(VK_SHIFT)) & 0x8000) != 0) {
     case (true, false): send([vkEvent(VK_SHIFT)] + tap + [vkEvent(VK_SHIFT, up: true)])
     case (false, true): send([vkEvent(VK_SHIFT, up: true)] + tap + [vkEvent(VK_SHIFT)])

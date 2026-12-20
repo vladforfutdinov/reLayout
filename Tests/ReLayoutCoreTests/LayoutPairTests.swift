@@ -355,6 +355,10 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertTrue(run.inNumber)
         run.backspace(wide: false)
         XCTAssertFalse(run.inNumber)
+        run = typedWithFrench("3").run
+        run.reset()   // a click
+        XCTAssertFalse(run.inNumber)
+        XCTAssertFalse(typedWithFrench("3 ").run.inNumber)
     }
 
     func testNumbersStayNumbersNextToFrench() {

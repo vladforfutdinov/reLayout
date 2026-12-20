@@ -109,7 +109,12 @@
   .demo{background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid var(--line);
     border-radius:20px; padding:26px; overflow:hidden; box-shadow:0 30px 80px -30px rgba(0,0,0,.7)}
   .demo .head{display:flex; align-items:center; justify-content:space-between; margin-bottom:22px}
-  .layoutsw{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--muted)}
+  .layoutsw{flex:1; min-width:0; overflow:hidden; font-size:12.5px; color:var(--muted);
+    -webkit-mask-image:linear-gradient(90deg,#000 55%,transparent); mask-image:linear-gradient(90deg,#000 55%,transparent)}
+  .track{display:flex; gap:26px; transition:transform .6s cubic-bezier(.3,.7,.2,1)}
+  .track.snap{transition:none}
+  .pair{display:flex; align-items:center; gap:8px; flex:none; opacity:.35; transition:opacity .5s}
+  .pair.cur{opacity:1}
   .pill{font-family:ui-monospace,Menlo,monospace; font-size:12px; padding:3px 9px; border-radius:7px;
     border:1px solid var(--line); background:#0e131a; color:var(--muted)}
   .layoutsw i{font-size:13px; color:var(--faint)}
@@ -313,7 +318,7 @@
 
       <div class="demo reveal" aria-hidden="true">
         <div class="head">
-          <div class="layoutsw"><span class="pill" id="pSrc">EN</span><i class="ph ph-arrow-right"></i><span class="pill on" id="pDst">UK</span></div>
+          <div class="layoutsw"><div class="track" id="pTrack"></div></div>
         </div>
         <div class="stage">
           <div class="line"><span class="pre" id="dPre"></span><span class="dword" id="dWord"></span><span class="caret blink" id="dCaret">▍</span></div>
@@ -371,7 +376,7 @@
       <div class="tile reveal">
         <i class="ph ph-keyboard"></i>
         <h3>Your hotkey</h3>
-        <p>Left Shift tapped twice by default. Or record a combo, a modifier tap or a tap sequence of your own.</p>
+        <p>Shift tapped twice by default (the left one on Windows). Or record a combo, a modifier tap or a tap sequence of your own.</p>
       </div>
       <div class="tile reveal">
         <i class="ph ph-arrow-counter-clockwise"></i>
@@ -412,7 +417,7 @@
       <div class="row reveal"><i class="ph ph-lock-key"></i><div><b>In a password field?</b><p>Secure text fields are always left alone, hotkey and auto-correct both. On macOS, if an app in the background keeps Secure Input on, the menu-bar icon dims and the menu names that app.</p></div></div>
       <div class="row reveal"><i class="ph ph-terminal-window"></i><div><b>In a terminal, an IDE or a VM?</b><p>Both features start off there — a VM's guest has its own layout. Tick what should work in Apps….</p></div></div>
       <div class="row reveal"><i class="ph ph-arrow-counter-clockwise"></i><div><b>Changed your mind?</b><p>Press the hotkey again before you type or click anything: the next reading, then the original text back.</p></div></div>
-      <div class="row reveal"><i class="ph ph-hand-tap"></i><div><b>Want a different hotkey?</b><p>Left Shift twice is the default. Record a combo, a modifier tap or another tap sequence instead.</p></div></div>
+      <div class="row reveal"><i class="ph ph-hand-tap"></i><div><b>Want a different hotkey?</b><p>Shift twice is the default (left Shift on Windows). Record a combo, a modifier tap or another tap sequence instead.</p></div></div>
     </div>
   </div>
 </section>
@@ -512,7 +517,7 @@
     <div class="steps">
       <div class="step reveal"><p>Launch reLayout. It lives in the menu bar as the <svg class="rl-icon" role="img" aria-label="rL"><use href="#rl-glyph"/></svg> icon.</p></div>
       <div class="step reveal"><p>Grant <b>Accessibility</b> in System Settings (System Preferences on macOS 12), then relaunch.</p></div>
-      <div class="step reveal"><p>Select wrong-layout text, or nothing right after typing a word, and press <b>left&nbsp;Shift&nbsp;twice</b>.</p></div>
+      <div class="step reveal"><p>Select wrong-layout text, or nothing right after typing a word, and press <b>Shift&nbsp;twice</b>.</p></div>
     </div>
     </div>
 
@@ -637,7 +642,7 @@
   {
     const demo = $('.demo');
     if (isWin) { $('#kbMac').hidden = true; $('#kbWin').hidden = false; }
-    const pSrc = $('#pSrc'), pDst = $('#pDst'), key = $('.kb:not([hidden]) .hk'),
+    const track = $('#pTrack'), key = $('.kb:not([hidden]) .hk'),
           pre = $('#dPre'), word = $('#dWord'), caret = $('#dCaret');
     const scenes = [
       { pre: 'я сказав ', from: 'ghbdsn', to: 'привіт', src: 'EN', dst: 'UK' },
@@ -651,6 +656,25 @@
     // By grapheme, so a Thai tone mark stays on its letter.
     const graphemes = str => 'Segmenter' in Intl
       ? [...new Intl.Segmenter().segment(str)].map(g => g.segment) : [...str];
+    // Layout pairs as a strip, drawn twice: after the last scene the strip slides
+    // on to the copy of the first and jumps back unseen.
+    const pairOf = s => {
+      const d = document.createElement('div'); d.className = 'pair';
+      d.innerHTML = `<span class="pill">${s.src}</span><i class="ph ph-arrow-right"></i><span class="pill">${s.dst}</span>`;
+      return d;
+    };
+    [...scenes, ...scenes].forEach(s => track.append(pairOf(s)));
+    const pairs = [...track.children];
+    let pos = 0;
+    const show = (p, animate) => {
+      track.classList.toggle('snap', !animate);
+      track.style.transform = `translateX(${pairs[0].getBoundingClientRect().left - pairs[p].getBoundingClientRect().left}px)`;
+      pairs.forEach((e, k) => e.classList.toggle('cur', k === p));
+    };
+    const lit = which => {
+      track.querySelectorAll('.pill.on').forEach(e => e.classList.remove('on'));
+      pairs[pos].querySelectorAll('.pill')[which === 'dst' ? 1 : 0].classList.add('on');
+    };
     let timers = [];
     const at = (ms, fn) => timers.push(setTimeout(fn, ms));
     const letters = (str, cls, flip) => word.replaceChildren(...graphemes(str).map((ch, k) => {
@@ -663,7 +687,10 @@
       const s = scenes[idx];
       timers.forEach(clearTimeout); timers = [];
       pre.textContent = s.pre; word.replaceChildren(); key.classList.remove('lit');
-      pSrc.textContent = s.src; pDst.textContent = s.dst; pSrc.classList.add('on'); pDst.classList.remove('on');
+      if (idx === 0 && pos === scenes.length - 1) {
+        pos = scenes.length; show(pos, true); lit('src');
+        at(700, () => { pos = 0; show(0, false); lit('src'); });
+      } else { pos = idx; show(pos, idx !== 0); lit('src'); }
       caret.style.visibility = 'visible'; caret.classList.add('blink');
       let i = 0;
       const type = () => {
@@ -671,7 +698,7 @@
         at(700, () => { key.classList.add('lit'); caret.classList.remove('blink'); caret.style.visibility = 'hidden'; });
         at(820, () => key.classList.remove('lit'));
         at(900, () => key.classList.add('lit'));
-        at(1000, () => { pSrc.classList.remove('on'); pDst.classList.add('on'); letters(s.to, 'good', true); });
+        at(1000, () => { lit('dst'); letters(s.to, 'good', true); });
         at(1260, () => key.classList.remove('lit'));
         at(2900, () => run((idx + 1) % scenes.length));
       };
@@ -680,7 +707,7 @@
     if (still) {
       const s = scenes[0];
       pre.textContent = s.pre; letters(s.to, 'good');
-      pSrc.textContent = s.src; pDst.textContent = s.dst; pSrc.classList.remove('on'); pDst.classList.add('on');
+      show(0, false); lit('dst');
       caret.style.visibility = 'hidden'; key.classList.add('lit');
     } else if (canObserve) {
       const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { run(0); io.disconnect(); } }, { threshold: .35 });

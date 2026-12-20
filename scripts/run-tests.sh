@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BIN="$(mktemp -d)/relayout-tests"
-swiftc -DTESTING -parse-as-library -o "$BIN" macos/main.swift macos/tests.swift Core/*.swift \
+ARCH="${RELAYOUT_TEST_ARCH:-$(uname -m)}"   # x86_64: the Intel half of a release, under Rosetta
+swiftc -DTESTING -parse-as-library -target "$ARCH-apple-macosx12.0" -o "$BIN" macos/main.swift macos/tests.swift Core/*.swift \
     -framework Cocoa -framework Carbon
-"$BIN"
+arch "-$ARCH" "$BIN"

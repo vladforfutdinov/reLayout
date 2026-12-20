@@ -21,7 +21,7 @@ sdk="/Library/Developer/CommandLineTools/SDKs/MacOSX$(sw_vers -productVersion | 
 swift scripts/e2e/enable-layouts.swift com.apple.keylayout.ABC com.apple.keylayout.Russian com.apple.keylayout.Ukrainian-PC
 RELAYOUT_DEV=1 RELAYOUT_DEBUG=1 ./scripts/build.sh >/dev/null
 mkdir -p .build
-swiftc -O -target "$(uname -m)-apple-macosx13.0" scripts/e2e/harness.swift -o .build/e2e-harness
+swiftc -O -target "$(uname -m)-apple-macosx12.0" scripts/e2e/harness.swift -o .build/e2e-harness
 # Started over SSH, the harness counts as sshd-keygen-wrapper's for TCC (the
 # GitHub image grants that one for the same reason); bash and the harness itself
 # cover a run started in the VM's own Terminal.

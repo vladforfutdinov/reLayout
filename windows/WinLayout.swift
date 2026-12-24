@@ -28,7 +28,7 @@ final class WinLayout: AutoLayout {
     }
 
     /// BCP-47 language of this layout ("ru", "uk", "en"), for the trigram model.
-    var languageCode: String? { localeName().map { String($0.prefix(2)) } }
+    var languageCode: String? { localeName()?.split(separator: "-").first.map(String.init) }   // "fil-PH" is not "fi"
 
     private func localeName() -> String? {
         let lcid = DWORD(UInt(bitPattern: hkl) & 0xFFFF)

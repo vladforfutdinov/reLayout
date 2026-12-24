@@ -5,6 +5,10 @@
 // Calibrated for ~99% precision on cross-script pairs (see scripts/trigram).
 public let autoGarbage: Float = -2.5   // word looks like junk in its own language
 public let autoMargin:  Float = 0.5    // converted form must beat it by this much
+// Scripts that need a wider margin against any other: Greek and Georgian layouts follow
+// QWERTY by sound, so a word reads as one in both scripts; Hebrew words are short and
+// carry no vowels. Measured with scripts/trigram/calibrate.py.
+public let autoScriptMargins: [Script: Float] = [Script("Grek"): 0.9, Script("Hebr"): 0.9, Script("Geor"): 1.1]
 // Same-script pairs (ru<->uk) differ in a few letters only, so the margin is per
 // target language, from a 6000+6000-word sweep (scripts/trigram, 2026-10-10):
 // into uk 1.5 — the Russian model underrates "ы" words ("рыба", "пыль"), at 1.0
@@ -181,7 +185,8 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
         // its layouts ("c,jhrf" is Russian "сборка" typed for a Ukrainian layout).
         let sAlt = max(tModel.score(out), scriptCommonLanguages[t.script]?.first.flatMap(model)?.score(out) ?? -.infinity)
         guard forced || sAlt > (pureFor ? autoPlausible : autoPunctPlausible) else { continue }
-        let margin = sameScript ? autoSameScriptMargins[tLang] ?? autoSameScriptMargin : autoMargin
+        let margin = sameScript ? autoSameScriptMargins[tLang] ?? autoSameScriptMargin
+            : max(autoMargin, autoScriptMargins[cur.script] ?? 0, autoScriptMargins[t.script] ?? 0)
         let sGate = sameScript ? sTyped : sScript   // same-script: the target's own model is the alternative
         guard forced || (sGate < autoGarbage && sAlt - sGate > margin) else { continue }
         let ambiguous = !forced && !sameScript && pure && w.count == 3

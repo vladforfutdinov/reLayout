@@ -175,7 +175,7 @@ final class Layout: AutoLayout {
         guard let p = TISGetInputSourceProperty(source, kTISPropertyInputSourceLanguages),
               let langs = Unmanaged<CFArray>.fromOpaque(p).takeUnretainedValue() as? [String]
         else { return nil }
-        return langs.first.map { String($0.prefix(2)) }   // "ru-RU" -> "ru"
+        return langs.first?.split(separator: "-").first.map(String.init)   // "ru-RU" -> "ru"; "kab" is not "ka"
     }
 
     init?(_ src: TISInputSource) {

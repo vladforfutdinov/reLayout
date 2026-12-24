@@ -48,7 +48,8 @@ final class LayoutPairTests: XCTestCase {
     let kazakh = Table("[\"әіңғ,.үұқөһ | йцукенгшщзхъё | фывапролджэ | ячсмитьбю/")
     let serbianLatin = Table("<1234567890/+ | qwertyuiopšđž | asdfghjklčć | zxcvbnm,.-")
     let serbian = Table("<1234567890’+ | љњертзуиопшђж | асдфгхјклчћ | ѕџцвбнм,.-")
-    let georgian = Table("„1234567890-= | ქწერტყუიოპ[]\\ | ასდფგჰჯკლ;' | ზხცვბნმ,./")
+    let georgian = Table("„1234567890-= | ქწერტყუიოპ[]\\ | ასდფგჰჯკლ;' | ზხცვბნმ,./",
+                         shift: "“!@#$%^&*()_+ | ·ჭ·ღთ···`~{}| | ·შ····ჟ··:\" | ძ·ჩ····<>?")
     let greek = Table("`1234567890-= | ;ςερτυθιοπ[]\\ | ασδφγηξκλ΄' | ζχψωβνμ,./")
     let hebrew = Table(";1234567890-= | /׳קראטוןםפ][ֿ | שדגכעיחלךף, | זסבהנמצתץ.")
     let thai = Table("_ๅ/-ภถุึคตจขช | ๆไำพะัีรนยบลฃ | ฟหกดเ้่าสวง | ผปแอิืทมใฝ",
@@ -413,6 +414,38 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertEqual(decided("2сщду"), "école")
         XCTAssertEqual(decided("в2о0"), "déjà")
         XCTAssertEqual(decided("шеуьы"), "items")
+    }
+
+    // Greek and Georgian keys follow QWERTY by sound and Hebrew words are short, so a word can
+    // read as one in both scripts: these scripts take a wider margin (`autoScriptMargins`).
+    // Georgian has 33 letters on 26 keys: seven are on Shift, so its Latin reading has capitals
+    // inside, and a Georgian letter typed for a capital stays as it is (its capital is Mtavruli).
+    func testScriptsWithAWiderMargin() throws {
+        let models = try ["en", "ka", "he", "el"].reduce(into: [String: TrigramModel]()) { m, lang in
+            let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Resources/trigram/\(lang).txt")
+            m[lang] = TrigramModel(text: try String(contentsOf: file, encoding: .utf8))
+        }
+        var en = abc, ka = georgian, he = hebrew, el = greek
+        en.languageCode = "en"; ka.languageCode = "ka"; he.languageCode = "he"; el.languageCode = "el"
+        func decided(_ w: String, on cur: Table, with other: Table) -> String? {
+            decideAutoTarget(w, cur: cur, enabled: [cur, other], model: { models[$0] },
+                             strokes: w.map { cur.charToStroke[String($0)] })?.out
+        }
+        XCTAssertEqual(decided("saqarTvelo", on: en, with: ka), "საქართველო")
+        XCTAssertEqual(decided("SeiZleba", on: en, with: ka), "შეიძლება")
+        XCTAssertEqual(decided("ტჰროუგჰ", on: ka, with: en), "through")
+        XCTAssertNil(decided("america", on: en, with: ka))
+        XCTAssertNil(decided("ონლაინ", on: ka, with: en))
+
+        XCTAssertEqual(decided("akuo", on: en, with: he), "שלום")
+        XCTAssertEqual(decided("יקךךם", on: he, with: en), "hello")
+        XCTAssertNil(decided("yuck", on: en, with: he))
+        XCTAssertNil(decided("יקרא", on: he, with: en))
+
+        XCTAssertEqual(decided("uelv", on: en, with: el), "θελω")
+        XCTAssertEqual(decided("τηροθγη", on: el, with: en), "through")
+        XCTAssertNil(decided("santa", on: en, with: el))
+        XCTAssertNil(decided("στριτ", on: el, with: en))
     }
 
     // The Windows numpad is in no layout's table: its "." is not the key of ю, its 2 not é.

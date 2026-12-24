@@ -1,0 +1,40 @@
+# Languages build-all.sh builds trigram models for.
+# code: the layout's language as the apps see it (first two letters of the macOS input
+#   source language or the Windows locale), the model's file name.
+# source: fw:<code> is FrequencyWords 2018 (OpenSubtitles), opus:<corpus>/<version>:<code>
+#   an OPUS frequency list.
+# script: the script of the layout, for calibrate.py. Words of other scripts stay in the
+#   model: a word that changes script at a hyphen ("google-ის") is scored by it whole.
+# layout: the macOS layout calibrate.py types the words on (com.apple.keylayout.<layout>).
+# map: letter pairs gen.py replaces, wrong then right (- for none): OpenSubtitles Romanian
+#   has the cedilla letters of old encodings where the layouts type the comma ones, the
+#   Icelandic list has part of its ð þ ó ý read in the wrong code page.
+# ship: no = the committed model is built another way (see Resources/trigram/NOTICE) or
+#   failed calibration; built for calibration only.
+# code	source	script	layout	map	ship
+en	fw:en	LATIN	ABC	-	no
+ru	fw:ru	CYRILLIC	RussianWin	-	no
+he	fw:he	HEBREW	Hebrew	-	yes
+el	fw:el	GREEK	Greek	-	yes
+bg	fw:bg	CYRILLIC	Bulgarian	-	yes
+be	opus:wikimedia/v20230407:be	CYRILLIC	Byelorussian	-	yes
+kk	opus:wikimedia/v20230407:kk	CYRILLIC	Kazakh	-	yes
+it	fw:it	LATIN	Italian-Pro	-	yes
+nl	fw:nl	LATIN	Dutch	-	yes
+sv	fw:sv	LATIN	Swedish-Pro	-	yes
+da	fw:da	LATIN	Danish	-	yes
+nb	fw:no	LATIN	Norwegian	-	yes
+fi	fw:fi	LATIN	Finnish	-	yes
+cs	fw:cs	LATIN	Czech	-	yes
+sk	fw:sk	LATIN	Slovak	-	yes
+hu	fw:hu	LATIN	Hungarian	-	yes
+ro	fw:ro	LATIN	Romanian-Standard	şșţț	yes
+tr	fw:tr	LATIN	Turkish-QWERTY-PC	-	yes
+hr	fw:hr	LATIN	Croatian-PC	-	yes
+sl	fw:sl	LATIN	Slovenian	-	yes
+lt	fw:lt	LATIN	Lithuanian	-	yes
+lv	fw:lv	LATIN	Latvian	-	yes
+et	fw:et	LATIN	Estonian	-	yes
+is	fw:is	LATIN	Icelandic	đðūþķóũý	yes
+sq	fw:sq	LATIN	Albanian	-	yes
+ka	opus:wikimedia/v20230407:ka	GEORGIAN	Georgian-QWERTY	-	yes

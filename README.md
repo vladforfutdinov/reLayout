@@ -32,7 +32,7 @@ Change the hotkey (combo, modifier tap, or tap sequence) in **rL → Settings…
 
 Fixes wrong-layout words **as you type**, no hotkey:
 
-- Between Cyrillic and Latin layouts (ru/uk ↔ en/de/fr/es/pl/pt), judged by small on-device language models tuned for ≥99% precision.
+- Between layouts of different scripts (Cyrillic, Latin, Greek, Hebrew, Georgian), judged by small on-device language models tuned for ≥99% precision. A layout takes part when its language has a model: be bg cs da de el en es et fi fr he hr hu is it ka kk lt lv nb nl pl pt ro ru sk sl sq sv tr uk.
 - Experimental: between similar layouts of different languages (ru ↔ uk).
 - Experimental: check with the system spelling dictionary — a real word is never converted into junk, a word the trigrams miss is converted when the dictionary knows its other-layout reading, and one typo inside a wrong-layout word is fixed when the dictionary leaves a single candidate (“ghbddtn” → “привет”). Off by default; uses the system's spell checker on macOS and Windows.
 - Skips password fields. Per app you choose whether auto-correct and the hotkey work (Settings → Exceptions…); terminals, code editors, VMs, remote desktops and Figma start with both off.
@@ -77,7 +77,7 @@ Architecture, the Windows port and diagnostics: [ARCHITECTURE.md](docs/ARCHITECT
 
 ## Credits
 
-UI in 13 languages. Auto-correct models are built from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (content CC BY-SA 4.0, from OpenSubtitles), with the Ukrainian list filtered through [dict_uk](https://github.com/brown-uk/dict_uk); only derived statistics ship, under the same CC BY-SA 4.0 ([`Resources/trigram/NOTICE`](Resources/trigram/NOTICE)). Updates via [Sparkle](https://sparkle-project.org) (MIT). The Windows build bundles the Swift runtime (Apache 2.0, [license](packaging/windows/LICENSE-Swift.txt)). Settings → Credits shows these notices on macOS; on Windows they ship as files next to the exe.
+UI in 13 languages. Auto-correct models are built from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (content CC BY-SA 4.0, from OpenSubtitles), with the Ukrainian list filtered through [dict_uk](https://github.com/brown-uk/dict_uk); the Belarusian, Kazakh and Georgian ones from the [OPUS](https://opus.nlpl.eu) frequency lists of Wikimedia translations (CC BY-SA 4.0); only derived statistics ship, under the same CC BY-SA 4.0 ([`Resources/trigram/NOTICE`](Resources/trigram/NOTICE)). Updates via [Sparkle](https://sparkle-project.org) (MIT). The Windows build bundles the Swift runtime (Apache 2.0, [license](packaging/windows/LICENSE-Swift.txt)). Settings → Credits shows these notices on macOS; on Windows they ship as files next to the exe.
 
 ## License
 

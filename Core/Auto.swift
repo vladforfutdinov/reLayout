@@ -229,16 +229,19 @@ public func spellWarmUp<L: AutoLayout>(_ enabled: [L]) -> [(lang: String, word: 
     return out
 }
 
-/// True if any language's dictionary has the word, false if at least one has a
-/// dictionary and none has the word, nil if none has a dictionary.
-func spelledRight(_ w: String, in langs: [String], _ isWord: SpellCheck) -> Bool? {
-    var any: Bool?
-    for l in langs {
-        guard let r = isWord(w, l) else { continue }
+/// Whether `w` is a word of `script`, by the dictionaries of `scriptLanguages`.
+/// - Returns: true if one has the word; false if none has it and every enabled layout's
+///   language answered; nil otherwise (a layout's language without a dictionary may still
+///   have the word, and the common languages cannot speak for it).
+func spelledRight<L: AutoLayout>(_ w: String, _ script: Script, enabled: [L], _ isWord: SpellCheck) -> Bool? {
+    let own = Set(enabled.filter { $0.script == script }.compactMap(\.languageCode))
+    var any: Bool?, silent = false
+    for l in scriptLanguages(script, enabled: enabled) {
+        guard let r = isWord(w, l) else { silent = silent || own.contains(l); continue }
         if r { return true }
         any = false
     }
-    return any
+    return silent ? nil : any
 }
 
 // Rule A2 (HISTORY, after v1.3.14): measured on FrequencyWords 20k, it raised
@@ -259,21 +262,20 @@ public func spellCheckedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                                               learned: (String) -> LearnedVerdict? = { _ in nil },
                                               isWord: SpellCheck,
                                               strokes: [KeyStroke?] = []) -> (target: L, out: String, ambiguous: Bool)? {
-    let typedLangs = scriptLanguages(cur.script, enabled: enabled)
     if let d = decided {
         guard d.target.script != cur.script, learned(learnedKey(w)) != .convert else { return d }
-        let outLangs = scriptLanguages(d.target.script, enabled: enabled)
-        if spelledRight(w, in: typedLangs, isWord) == true, spelledRight(d.out, in: outLangs, isWord) == false {
+        if spelledRight(w, cur.script, enabled: enabled, isWord) == true,
+           spelledRight(d.out, d.target.script, enabled: enabled, isWord) == false {
             return nil
         }
         return d
     }
     guard learned(learnedKey(w)) != .keep, w.count >= spellOverrideMinLetters, w.allSatisfy(\.isLetter),
           !isAbbreviation(w), let lang = cur.languageCode, let m = model(lang), m.score(w) < autoGarbage,
-          spelledRight(w, in: typedLangs, isWord) == false else { return nil }
+          spelledRight(w, cur.script, enabled: enabled, isWord) == false else { return nil }
     for t in enabled where t.script != cur.script {
         guard let out = convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter),
-              spelledRight(out, in: scriptLanguages(t.script, enabled: enabled), isWord) == true
+              spelledRight(out, t.script, enabled: enabled, isWord) == true
         else { continue }
         return (t, out, false)
     }
@@ -312,7 +314,7 @@ func repairedSpelling(_ out: String, langs: [String], isWord: SpellCheck, guesse
         if chars[i] == chars[i + 1] { c.remove(at: i) } else { c.swapAt(i, i + 1) }
         own.insert(String(c))
     }
-    let words = own.filter { $0.count >= spellOverrideMinLetters && spelledRight($0, in: langs, isWord) == true }
+    let words = own.filter { w in w.count >= spellOverrideMinLetters && langs.contains { isWord(w, $0) == true } }
     if words.count == 1 { return words.first }
     var guessed = Set<String>()
     for l in langs {
@@ -342,13 +344,13 @@ public func spellRepairedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L]
     // Punctuation that is a letter on the other layout counts as one ("[kr," is "хлкб").
     guard learned(learnedKey(w)) != .keep, w.count >= spellOverrideMinLetters,
           w.first?.isUppercase == false, let lang = cur.languageCode, let m = model(lang), m.score(w) < autoGarbage,
-          spelledRight(w, in: scriptLanguages(cur.script, enabled: enabled), isWord) == false
+          spelledRight(w, cur.script, enabled: enabled, isWord) == false
     else { return plain }
     let targets = decided.map { [$0.target] } ?? enabled.filter { $0.script != cur.script }
     for t in targets where t.script != cur.script {
         let langs = scriptLanguages(t.script, enabled: enabled)
         guard let out = decided?.out ?? convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter),
-              spelledRight(out, in: langs, isWord) == false,
+              spelledRight(out, t.script, enabled: enabled, isWord) == false,
               let fixed = repairedSpelling(out, langs: langs, isWord: isWord, guesses: guesses)
         else { continue }
         return (t, fixed, decided?.ambiguous ?? false, true)

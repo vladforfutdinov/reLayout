@@ -447,6 +447,30 @@ final class EngineTests: XCTestCase {
                                         model: { models[$0] }, learned: { _ in .keep }, isWord: speller(["привет"])))
     }
 
+    func testSpellNeedsADictionaryOfTheLayoutsOwnLanguage() {
+        var (cs, uk) = makeLayouts()
+        cs.languageCode = "cs"
+        let models = ["cs": model(knowing: ["hello"]), "uk": model(knowing: ["їжа"]), "en": model(knowing: ["hello"])]
+        // No Czech dictionary: English cannot call a Czech word misspelled.
+        XCTAssertNil(spellCheckedTarget("tedka", cur: cs, enabled: [cs, uk], decided: nil,
+                                        model: { models[$0] }, isWord: speller(["еувлф"])))
+        let d = (target: cs, out: "tedka", ambiguous: false)
+        let r = spellRepairedTarget("еувлф", cur: uk, enabled: [cs, uk], decided: d,
+                                    model: { models[$0] }, isWord: speller(["tedak"]), guesses: { _, _ in [] })
+        XCTAssertEqual(r?.out, "tedka")
+        XCTAssertEqual(r?.repaired, false)
+        // With one, the same words are judged.
+        let all: Set<String> = ["en", "uk", "ru", "cs"]
+        XCTAssertEqual(spellCheckedTarget("tedka", cur: cs, enabled: [cs, uk], decided: nil,
+                                          model: { models[$0] }, isWord: speller(["еувлф"], langs: all))?.out, "еувлф")
+        XCTAssertEqual(spellRepairedTarget("еувлф", cur: uk, enabled: [cs, uk], decided: d, model: { models[$0] },
+                                           isWord: speller(["tedak"], langs: all), guesses: { _, _ in [] })?.out, "tedak")
+        // A common language no layout is enabled for may stay silent.
+        let (en, _) = makeLayouts()
+        XCTAssertEqual(spellCheckedTarget("ghbdtn", cur: en, enabled: [en, uk], decided: nil, model: { models[$0] },
+                                          isWord: speller(["привет"], langs: ["en", "uk"]))?.out, "привет")
+    }
+
     func testIsOneEdit() {
         XCTAssertTrue(isOneEdit("провет", "привет"))      // substitution
         XCTAssertTrue(isOneEdit("приввет", "привет"))     // insertion

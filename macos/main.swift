@@ -886,6 +886,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             self.setupMenu()        // refresh the layout list shown in the menu
             self.updateStatusIcon()
             self.updateAutoAvailability()
+            self.warmSpellChecker()
         }
     }
 
@@ -2268,7 +2269,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     }
 
     private func spellGuesses(_ w: String, _ lang: String) -> [String] {
-        guard let id = spellLanguages[lang] else { return [] }
+        guard let id = spellLanguages[lang], spellAnswering.contains(id) else { return [] }
         let t = uptimeMs()
         defer { spellTime.guesses += 1; spellTime.guessMs += uptimeMs() - t }
         return NSSpellChecker.shared.guesses(forWordRange: NSRange(location: 0, length: (w as NSString).length),
@@ -2291,26 +2292,46 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // 0.5 ms, 1 in 100 takes 50–100 ms; add a timeout with a trigram fallback if
     // that stall is felt.
     private func isWord(_ w: String, _ lang: String) -> Bool? {
-        guard let id = spellLanguages[lang] else { return nil }
+        guard let id = spellLanguages[lang], spellAnswering.contains(id) else { return nil }
         let t = uptimeMs()
         defer { spellTime.checks += 1; spellTime.checkMs += uptimeMs() - t }
         return NSSpellChecker.shared.checkSpelling(of: w, startingAt: 0, language: id, wrap: false,
                                                    inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
     }
+    // Dictionaries that refused their warm-up non-word. One that is listed but not installed
+    // finds no mistake in any text, and one still loading may do the same for a few seconds.
+    private var spellAnswering: Set<String> = []
     /// Has the system load the dictionaries auto-correct will ask, off the main thread: else
     /// the first word waits for them inside the key tap. Checks and guesses load separately.
+    /// A dictionary is asked only after it has refused its non-word.
     private func warmSpellChecker() {
         guard autoMode, autoSpell else { return }
         let words = spellWarmUp(Layout.enabledList()).compactMap { w in spellLanguages[w.lang].map { (id: $0, word: w.word) } }
         DispatchQueue.global(qos: .utility).async {
             let t = uptimeMs(), checker = NSSpellChecker.shared
+            func refuses(_ id: String, _ word: String) -> Bool {
+                checker.checkSpelling(of: word, startingAt: 0, language: id, wrap: false,
+                                      inSpellDocumentWithTag: 0, wordCount: nil).location != NSNotFound
+            }
+            var silent = words.filter { !refuses($0.id, $0.word) }
             for (id, word) in words {
-                checker.checkSpelling(of: word, startingAt: 0, language: id, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil)
                 _ = checker.guesses(forWordRange: NSRange(location: 0, length: (word as NSString).length),
                                     in: word, language: id, inSpellDocumentWithTag: 0)
             }
             let ms = uptimeMs() - t
-            DispatchQueue.main.async { dbg(String(format: "spell warm-up: %d languages, %.0f ms", words.count, ms)) }
+            let answering = Set(words.map(\.id)).subtracting(silent.map(\.id))
+            DispatchQueue.main.async {
+                self.spellAnswering.formUnion(answering)
+                dbg(String(format: "spell warm-up: %d languages, %.0f ms", words.count, ms))
+            }
+            for _ in 0..<5 where !silent.isEmpty {
+                Thread.sleep(forTimeInterval: 2)
+                let late = silent.filter { refuses($0.id, $0.word) }.map(\.id)
+                silent.removeAll { late.contains($0.id) }
+                DispatchQueue.main.async { self.spellAnswering.formUnion(late) }
+            }
+            let missing = silent.map(\.id)
+            if !missing.isEmpty { DispatchQueue.main.async { dbg("spell: no dictionary behind \(missing)") } }
         }
     }
 

@@ -26,10 +26,21 @@
 "settings.autoCorrect" = "Autokorekta układu";
 "settings.autoCorrectEnter" = "Poprawiaj po Enter (tylko nowa linia)";
 "settings.autoCorrectSimilar" = "Między podobnymi układami (eksperymentalne)";
-"settings.autoCorrectSimilar.tip" = "Poprawia słowo wpisane w układzie jednego języka, które czyta się jak inny język tego samego pisma, np. niemiecki wpisany w układzie angielskim („yeit” → „zeit”), i odwrotnie. Języki różnią się tylko charakterystycznymi literami: wspólne słowa pozostają nietknięte, a część błędów się prześlizguje. Pary takie jak en ↔ de czy uk ↔ ru. Dostępne tylko, gdy włączone są dwa układy tego samego pisma w różnych językach, np. angielski i niemiecki.";
-"settings.autoCorrectSpell" = "Sprawdzaj słownikiem systemowym (eksperymentalne)";
-"settings.autoCorrectSpell.tip" = "Przed zamianą pyta systemowy słownik ortograficzny: prawdziwe słowo zostaje, nawet jeśli wygląda dziwnie, a słowo, które słownik zna tylko w drugim układzie, jest zamieniane. Dostępne tylko, gdy system ma słownik ortograficzny dla języka jednego z włączonych układów.";
-"settings.autoCorrectUnavailable" = "Autokorekta wymaga układów o różnych alfabetach, np. angielskiego i dowolnego cyrylickiego. Układów jednego alfabetu (%@) nie da się wiarygodnie rozróżnić – użyj skrótu klawiszowego.";
+"settings.autoCorrectSimilar.tip" = "Poprawia słowo wpisane w innym układzie tego samego pisma, np. niemieckie w układzie angielskim („yeit” → „zeit”). Mniej niezawodne: słowa wspólne dla obu języków zostają bez zmian. Wymaga dwóch układów jednego pisma i różnych języków.";
+"settings.autoCorrectSpell" = "Używaj słowników systemowych";
+"settings.autoCorrectSpell.tip" = "Pyta też słownik systemowy: prawdziwe słowo nigdy nie jest zamieniane, a słowo, które słownik zna tylko w drugim układzie, jest. Wymaga słownika dla języka jednego z układów.";
+"settings.dict.button" = "Słowniki…";
+"settings.dict.title" = "Słowniki systemowe";
+"settings.dict.hint" = "Słowniki systemu Windows, z których korzysta opcja. Instalacja wymaga internetu i uprawnień administratora.";
+"settings.dict.installed" = "Zainstalowany";
+"settings.dict.missing" = "Niezainstalowany";
+"settings.dict.none" = "Windows nie ma słownika";
+"settings.dict.installing" = "Instalowanie…";
+"settings.dict.install" = "Zainstaluj";
+"settings.dict.cancelled" = "Anulowano.";
+"settings.dict.failed" = "Nie zainstalowano (błąd %@).";
+"settings.dict.restart" = "Zainstalowano. Uruchom ponownie Windows, jeśli nadal widnieje jako brakujący.";
+"settings.autoCorrectUnavailable" = "Wymaga układów różnych pism, np. angielskiego i cyrylickiego. Układów jednego pisma (%@) nie da się pewnie odróżnić: użyj skrótu.";
 
 // per-app features (stored as exception lists)
 "settings.credits" = "Podziękowania";
@@ -39,7 +50,7 @@
 "settings.exc.choose" = "Wybierz…";
 "settings.exc.remove" = "Usuń";
 "settings.exc.done" = "Gotowe";
-"settings.exc.info" = "Terminale, edytory kodu, maszyny wirtualne i pulpity zdalne są na liście od początku, z wszystkim wyłączonym: wpisuje się tam polecenia lub kod albo klawisze trafiają do innego systemu z własnym układem. Zaznacz, co ma działać, albo usuń aplikację z listy. Figma też jest na liście: jej płótno traktuje wpisany tekst jako skróty narzędzi.";
+"settings.exc.info" = "Terminale, edytory kodu, maszyny wirtualne, pulpity zdalne i Figma są na liście od początku, obie funkcje wyłączone. Zaznacz, co ma działać, albo usuń aplikację.";
 "settings.exc.auto" = "Autokorekta";
 "settings.exc.auto.tip" = "Autokorekta działa w tej aplikacji.";
 "settings.exc.hotkey" = "Skrót";
@@ -51,7 +62,7 @@
 "settings.learned.reset" = "Resetuj";
 "settings.learned.cancel" = "Anuluj";
 "settings.learned.title" = "Nauczone słowa";
-"settings.learned.hint" = "Słowa, które poprawiłeś skrótem po tym, jak autokorekta je pominęła, oraz autokorekty, które cofnąłeś. Po pierwszej poprawce słowo jest kandydatem, po trzeciej jest potwierdzone; zaznaczone pole to decyzja, której autokorekta się trzyma, puste — kandydat. Zaznaczaj, odznaczaj, dodawaj (+) i usuwaj (−); puste „Staje się” zostawia słowo jak wpisano.";
+"settings.learned.hint" = "Słowa poprawione skrótem i autokorekty, które cofnięto. Zaznaczone: autokorekta się tego trzyma. Niezaznaczone: kandydat, potwierdzany przy trzeciej poprawce. Puste „Staje się” zostawia słowo tak, jak wpisano.";
 "settings.learned.keep" = "zostaw jak wpisano";
 "settings.learned.confirm" = "Zapomnieć wszystkie nauczone słowa (%@)?";
 "settings.learned.confirmInfo" = "Autokorekta wróci do własnej oceny tych słów. Tej operacji nie można cofnąć.";

@@ -59,13 +59,19 @@ int32_t relayout_https_get(const uint16_t *host, const uint16_t *path,
 /// the room in triples. Returns their number, 0 for a layout without dead keys.
 int32_t relayout_dead_pairs(void *hkl, uint16_t *out, int32_t cap);
 
-/// Whether the system spell checker has a dictionary for `lang`, a 2-letter code
-/// ("ru"; "en" also matches an "en-US" dictionary). Returns 1 or 0.
-int32_t relayout_spell_supported(const uint16_t *lang);
-
 /// Loads what a check in `lang` needs, by asking about `word`.
 /// Slow on first use: waits up to 5 s; not for the keyboard hook.
 void relayout_spell_warm(const uint16_t *lang, const uint16_t *word);
+
+/// Whether a dictionary for `lang`, a 2-letter code ("ru"; "en" also matches an
+/// "en-US" dictionary), is installed right now, asked afresh: one installed
+/// after the app started is seen. Returns 1 or 0, -1 when the spell thread gave no
+/// answer in 5 s.
+int32_t relayout_spell_installed(const uint16_t *lang);
+
+/// Drops the opened dictionaries, so one installed since is found by the next call.
+/// Waits up to 5 s for the spell thread.
+void relayout_spell_reset(void);
 
 /// Spell-checks one word in `lang`.
 /// Returns 1 when it is spelled right, 0 when misspelled, -1 when there is no

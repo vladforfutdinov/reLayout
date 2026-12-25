@@ -592,6 +592,11 @@ func uninstallAutoMouseHook() {
 func similarAvailable() -> Bool { onHook { hasSimilarLayouts(WinLayout.installedList(), model: trigram) } }
 
 /// Whether the spell-check option can act: a system dictionary for an installed
-/// layout's language.
+/// layout's language, there or installable.
 /// Not on the hook thread: opening a dictionary may take seconds, and keys would wait.
-func spellAvailable() -> Bool { hasSpellDictionary(WinLayout.installedList()) }
+func spellAvailable() -> Bool {
+    let layouts = WinLayout.installedList()
+    // The table first: it costs no wait for the spell thread.
+    return layouts.contains { $0.localeName().flatMap(windowsBasicTypingTag) != nil }
+        || dictionaryStates(layouts).contains { $0.state == .installed }
+}

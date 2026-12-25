@@ -26,10 +26,21 @@
 "settings.autoCorrect" = "レイアウトを自動修正";
 "settings.autoCorrectEnter" = "Enter で修正（改行のみ）";
 "settings.autoCorrectSimilar" = "似た配列間で（実験的）";
-"settings.autoCorrectSimilar.tip" = "ある言語の配列で入力したのに同じ文字体系の別の言語として読める単語（例：英語配列で入力したドイツ語「yeit」→「zeit」、およびその逆）を変換します。両言語は固有の文字でしか区別できないため、共通の単語は変換されず、一部の誤りは見逃されます。en ↔ de、uk ↔ ru などの組み合わせ。同じ文字体系で言語の異なる配列が2つ有効なとき（例：英語とドイツ語）のみ使用できます。";
-"settings.autoCorrectSpell" = "システム辞書で確認(試験的)";
-"settings.autoCorrectSpell.tip" = "変換の前にシステムのスペル辞書を参照します。実在する単語は見慣れなくてもそのままにし、辞書がもう一方の配列でしか知らない単語は変換します。有効な配列の言語のスペル辞書がシステムにある場合のみ使用できます。";
-"settings.autoCorrectUnavailable" = "自動修正には異なる文字体系のレイアウト（例：英語と任意のキリル文字）が必要です。同じ文字体系のレイアウト（%@）は確実に区別できないため、ホットキーを使ってください。";
+"settings.autoCorrectSimilar.tip" = "同じ文字体系の別の配列で入力した単語を直します。例：英語配列で入力したドイツ語（「yeit」→「zeit」）。精度は低めで、両方の言語にある単語はそのままです。同じ文字体系で言語の異なる配列が 2 つ必要です。";
+"settings.autoCorrectSpell" = "システム辞書を使う";
+"settings.autoCorrectSpell.tip" = "システム辞書にも問い合わせます。実在する単語は変換せず、もう一方の配列でだけ辞書にある単語は変換します。いずれかの配列の言語の辞書が必要です。";
+"settings.dict.button" = "辞書…";
+"settings.dict.title" = "システム辞書";
+"settings.dict.hint" = "このオプションが使う Windows の辞書です。インストールにはインターネットと管理者権限が必要です。";
+"settings.dict.installed" = "インストール済み";
+"settings.dict.missing" = "未インストール";
+"settings.dict.none" = "Windows に辞書がありません";
+"settings.dict.installing" = "インストール中…";
+"settings.dict.install" = "インストール";
+"settings.dict.cancelled" = "キャンセルしました。";
+"settings.dict.failed" = "インストールできませんでした（エラー %@）。";
+"settings.dict.restart" = "インストールしました。まだ未インストールと表示される場合は Windows を再起動してください。";
+"settings.autoCorrectUnavailable" = "文字体系の異なる配列が必要です（例：英語とキリル文字）。同じ文字体系の配列（%@）は確実に区別できないため、ホットキーを使ってください。";
 
 // per-app features (stored as exception lists)
 "settings.credits" = "謝辞";
@@ -39,7 +50,7 @@
 "settings.exc.choose" = "選択…";
 "settings.exc.remove" = "削除";
 "settings.exc.done" = "完了";
-"settings.exc.info" = "ターミナル、コードエディタ、仮想マシン、リモートデスクトップは最初からリストにあり、すべてオフです。そこではコマンドやコードを入力するか、独自のレイアウトを持つ別のシステムがキーを受け取ります。有効にしたいものにチェックするか、アプリをリストから削除してください。Figma もリストにあります。キャンバスが入力した文字をツールのショートカットとして扱うためです。";
+"settings.exc.info" = "ターミナル、コードエディタ、仮想マシン、リモートデスクトップ、Figma は最初から一覧にあり、両方オフです。使いたい機能にチェックを入れるか、アプリを一覧から削除してください。";
 "settings.exc.auto" = "自動修正";
 "settings.exc.auto.tip" = "このアプリで自動修正が有効です。";
 "settings.exc.hotkey" = "ホットキー";
@@ -51,7 +62,7 @@
 "settings.learned.reset" = "リセット";
 "settings.learned.cancel" = "キャンセル";
 "settings.learned.title" = "学習した単語";
-"settings.learned.hint" = "自動修正が見送った後にホットキーで修正した単語と、取り消した自動修正です。1回目の修正で候補になり、3回目で確定します。チェックが付いていれば自動修正が従う判断、空なら候補です。チェックの付け外し、追加（+）、削除（−）ができます。「変換後」を空にすると入力のまま保持します。";
+"settings.learned.hint" = "ホットキーで直した単語と、取り消した自動修正です。チェックあり：自動修正が従います。チェックなし：候補で、3 回目の修正で確定します。「変換後」が空なら入力どおりに残します。";
 "settings.learned.keep" = "入力のまま";
 "settings.learned.confirm" = "学習した %@ 個の単語をすべて忘れますか？";
 "settings.learned.confirmInfo" = "これらの単語は自動修正が自身で判断するようになります。この操作は取り消せません。";

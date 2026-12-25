@@ -25,15 +25,16 @@ const CLSID kSpellCheckerFactory =
 
 // --- the worker thread's side: only the worker touches these ---
 
+ISpellCheckerFactory *cachedFactory = nullptr;
+bool triedFactory = false;
+
 ISpellCheckerFactory *factory() {
-    static ISpellCheckerFactory *cached = nullptr;
-    static bool tried = false;
-    if (!tried) {
-        tried = true;
+    if (!triedFactory) {
+        triedFactory = true;
         if (FAILED(CoCreateInstance(kSpellCheckerFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                    IID_PPV_ARGS(&cached)))) cached = nullptr;
+                                    IID_PPV_ARGS(&cachedFactory)))) cachedFactory = nullptr;
     }
-    return cached;
+    return cachedFactory;
 }
 
 bool supported(ISpellCheckerFactory *f, const wchar_t *tag) {
@@ -89,6 +90,28 @@ ISpellChecker *checker(const wchar_t *code) {
     return made;
 }
 
+// Asks a factory of its own, so a dictionary installed since the cached one was made
+// is seen and the opened checkers stay as they are.
+int32_t installedNow(const wchar_t *code) {
+    ISpellCheckerFactory *f = nullptr;
+    if (FAILED(CoCreateInstance(kSpellCheckerFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) || !f) return -1;
+    wchar_t tag[LOCALE_NAME_MAX_LENGTH] = {0};
+    bool found = resolveTag(f, code, tag, LOCALE_NAME_MAX_LENGTH);
+    f->Release();
+    return found ? 1 : 0;
+}
+
+// Forgets every checker and the factory: a dictionary installed since is then found.
+void reset() {
+    for (int i = 0; i < cacheCount; i++) {
+        if (cache[i].checker) cache[i].checker->Release();
+    }
+    cacheCount = 0;
+    if (cachedFactory) cachedFactory->Release();
+    cachedFactory = nullptr;
+    triedFactory = false;
+}
+
 int32_t check(const wchar_t *lang, const wchar_t *word) {
     ISpellChecker *c = checker(lang);
     if (!c) return -1;
@@ -106,14 +129,14 @@ int32_t check(const wchar_t *lang, const wchar_t *word) {
 
 // --- the hand-off: one request at a time ---
 
-enum Kind { kSupported, kCheck, kWarm };
+enum Kind { kCheck, kWarm, kReset, kInstalled };
 
 // Everything the worker reads is copied in, so a caller that stops waiting leaves
 // nothing dangling; whoever drops the last reference frees it.
 struct Request {
     Kind kind;
     wchar_t lang[16];
-    wchar_t *word;          // a copy; null for kSupported
+    wchar_t *word;          // a copy; null but for kCheck and kWarm
     int32_t result;
     HANDLE done;            // manual-reset, set by the worker
     volatile LONG refs;     // caller + worker
@@ -138,8 +161,9 @@ DWORD WINAPI worker(void *) {
         WaitForSingleObject(wake, INFINITE);
         Request *r = pending;
         switch (r->kind) {
-        case kSupported: r->result = checker(r->lang) ? 1 : 0; break;
         case kCheck: case kWarm: r->result = check(r->lang, r->word); break;
+        case kReset: reset(); r->result = 1; break;
+        case kInstalled: r->result = installedNow(r->lang); break;
         }
         InterlockedExchange(&busy, 0);
         SetEvent(r->done);
@@ -157,7 +181,7 @@ BOOL CALLBACK start(PINIT_ONCE, PVOID, PVOID *) {
 // Runs a request on the worker and waits up to `timeoutMs`; -1 when the worker
 // is still on an earlier request (a check does not wait for it), did not answer in time, or could not start.
 int32_t run(Kind kind, const uint16_t *lang, const uint16_t *word, DWORD timeoutMs) {
-    if (!lang || (kind != kSupported && !word)) return -1;
+    if (!lang || ((kind == kCheck || kind == kWarm) && !word)) return -1;
     const wchar_t *code = reinterpret_cast<const wchar_t *>(lang);
     if (wcslen(code) >= 16 || !InitOnceExecuteOnce(&started, start, nullptr, nullptr)) return -1;
     ULONGLONG giveUp = GetTickCount64() + timeoutMs;
@@ -189,13 +213,18 @@ int32_t run(Kind kind, const uint16_t *lang, const uint16_t *word, DWORD timeout
 
 }  // namespace
 
-// Opening a dictionary is slow (a warm-up, a Settings check): a generous wait.
-int32_t relayout_spell_supported(const uint16_t *lang) {
-    return run(kSupported, lang, nullptr, 5000) == 1 ? 1 : 0;
-}
-
+// Opening a dictionary is slow: a generous wait.
 void relayout_spell_warm(const uint16_t *lang, const uint16_t *word) {
     run(kWarm, lang, word, 5000);
+}
+
+int32_t relayout_spell_installed(const uint16_t *lang) {
+    return run(kInstalled, lang, nullptr, 5000);
+}
+
+void relayout_spell_reset(void) {
+    static const uint16_t none[1] = {0};
+    run(kReset, none, nullptr, 5000);
 }
 
 // Asked inside the keyboard hook: a short wait, past which the answer is "unknown".

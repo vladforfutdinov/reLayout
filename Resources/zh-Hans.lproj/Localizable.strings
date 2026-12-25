@@ -26,10 +26,21 @@
 "settings.autoCorrect" = "自动纠正键盘布局";
 "settings.autoCorrectEnter" = "按回车时纠正（仅换行）";
 "settings.autoCorrectSimilar" = "在相似布局之间（实验性）";
-"settings.autoCorrectSimilar.tip" = "转换在某种语言的布局上输入、但读起来像同一文字的另一种语言的词，例如在英语布局上输入的德语（“yeit” → “zeit”），反之亦然。两种语言仅靠各自特有的字母区分，共有的词不会被改动，部分错误会漏过。例如 en ↔ de、uk ↔ ru。仅当启用了同一文字、不同语言的两个布局时（如英语和德语）可用。";
-"settings.autoCorrectSpell" = "用系统词典核对(实验性)";
-"settings.autoCorrectSpell.tip" = "转换前查询系统拼写词典:真实存在的单词即使看起来奇怪也保持不变,而词典只在另一种键盘布局中认识的单词会被转换。仅当系统为某个已启用布局的语言提供拼写词典时可用。";
-"settings.autoCorrectUnavailable" = "自动纠正需要不同文字的键盘布局，例如英语和任意西里尔文布局。同一文字的布局（%@）无法可靠区分，请使用快捷键。";
+"settings.autoCorrectSimilar.tip" = "改正用同一文字的另一种布局输入的词，例如在英语布局上输入的德语（“yeit” → “zeit”）。可靠性较低：两种语言共有的词保持不变。需要两种同一文字、不同语言的布局。";
+"settings.autoCorrectSpell" = "使用系统词典";
+"settings.autoCorrectSpell.tip" = "同时查询系统词典：真实的词不会被转换，而词典只在另一种布局下认识的词会被转换。需要某个布局语言的词典。";
+"settings.dict.button" = "词典…";
+"settings.dict.title" = "系统词典";
+"settings.dict.hint" = "此选项使用的 Windows 词典。安装需要联网和管理员权限。";
+"settings.dict.installed" = "已安装";
+"settings.dict.missing" = "未安装";
+"settings.dict.none" = "Windows 没有词典";
+"settings.dict.installing" = "正在安装…";
+"settings.dict.install" = "安装";
+"settings.dict.cancelled" = "已取消。";
+"settings.dict.failed" = "未安装（错误 %@）。";
+"settings.dict.restart" = "已安装。如果仍显示为缺失，请重新启动 Windows。";
+"settings.autoCorrectUnavailable" = "需要不同文字的布局，例如英语和西里尔字母。同一文字的布局（%@）无法可靠区分：请使用快捷键。";
 
 // per-app features (stored as exception lists)
 "settings.credits" = "致谢";
@@ -39,7 +50,7 @@
 "settings.exc.choose" = "选择…";
 "settings.exc.remove" = "移除";
 "settings.exc.done" = "完成";
-"settings.exc.info" = "终端、代码编辑器、虚拟机和远程桌面一开始就在列表中，且全部关闭：在那里输入的是命令或代码，或者按键交给另一个有自己布局的系统。勾选应当可用的功能，或将应用从列表中移除。Figma 也在列表中：它的画布会把输入的文字当作工具快捷键。";
+"settings.exc.info" = "终端、代码编辑器、虚拟机、远程桌面和 Figma 一开始就在列表中，两项功能均关闭。勾选需要的功能，或将应用移出列表。";
 "settings.exc.auto" = "自动更正";
 "settings.exc.auto.tip" = "此应用中自动更正可用。";
 "settings.exc.hotkey" = "快捷键";
@@ -51,7 +62,7 @@
 "settings.learned.reset" = "重置";
 "settings.learned.cancel" = "取消";
 "settings.learned.title" = "已学习的词";
-"settings.learned.hint" = "自动纠正放过后你用快捷键纠正的词，以及你撤销的自动纠正。第一次纠正成为候选，第三次确认；勾选的是自动纠正遵循的决定，未勾选的是候选。可以勾选、取消、添加（+）或删除（−）；“变为”留空则保持原样。";
+"settings.learned.hint" = "你用快捷键改正的词，以及你撤销的自动更正。已勾选：自动更正照此执行。未勾选：候选，第三次改正时确认。“变为”留空则保持原样。";
 "settings.learned.keep" = "保持原样";
 "settings.learned.confirm" = "忘记全部 %@ 个已学习的词？";
 "settings.learned.confirmInfo" = "自动纠正将对这些词恢复自行判断。此操作无法撤销。";

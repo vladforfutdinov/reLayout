@@ -30,7 +30,8 @@ final class WinLayout: AutoLayout {
     /// BCP-47 language of this layout ("ru", "uk", "en"), for the trigram model.
     var languageCode: String? { localeName()?.split(separator: "-").first.map(String.init) }   // "fil-PH" is not "fi"
 
-    private func localeName() -> String? {
+    /// The layout's locale ("uk-UA"); nil when Windows names none for its language id.
+    func localeName() -> String? {
         let lcid = DWORD(UInt(bitPattern: hkl) & 0xFFFF)
         var loc = [WCHAR](repeating: 0, count: 85)   // LOCALE_NAME_MAX_LENGTH
         let n = LCIDToLocaleName(lcid, &loc, Int32(loc.count), 0)

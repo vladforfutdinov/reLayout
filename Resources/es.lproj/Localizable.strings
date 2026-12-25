@@ -26,10 +26,21 @@
 "settings.autoCorrect" = "Autocorregir distribución";
 "settings.autoCorrectEnter" = "Corregir con Intro (solo nueva línea)";
 "settings.autoCorrectSimilar" = "Entre distribuciones parecidas (experimental)";
-"settings.autoCorrectSimilar.tip" = "Convierte una palabra escrita en la distribución de un idioma que se lee como otro idioma del mismo alfabeto, p. ej. alemán escrito en la distribución inglesa («yeit» → «zeit»), y al revés. Los dos idiomas solo se distinguen por sus letras propias: las palabras comunes a ambos no se tocan y algunos errores se escapan. Pares como en ↔ de o uk ↔ ru. Solo disponible si hay activadas dos distribuciones del mismo alfabeto y de idiomas distintos, p. ej. inglés y alemán.";
-"settings.autoCorrectSpell" = "Comprobar con el diccionario del sistema (experimental)";
-"settings.autoCorrectSpell.tip" = "Consulta el diccionario ortográfico del sistema antes de convertir: una palabra real no se toca aunque parezca rara, y una palabra que el diccionario solo conoce en la otra distribución se convierte. Disponible solo si el sistema tiene un diccionario ortográfico para el idioma de una distribución activada.";
-"settings.autoCorrectUnavailable" = "La autocorrección necesita distribuciones de alfabetos distintos, p. ej., inglés y cualquier cirílica. Las de un mismo alfabeto (%@) no se distinguen con fiabilidad: usa el atajo de teclado.";
+"settings.autoCorrectSimilar.tip" = "Corrige una palabra escrita con otra distribución de la misma escritura, p. ej. alemán con la distribución inglesa («yeit» → «zeit»). Menos fiable: las palabras comunes a ambos idiomas no se tocan. Necesita dos distribuciones de una escritura y de idiomas distintos.";
+"settings.autoCorrectSpell" = "Usar los diccionarios del sistema";
+"settings.autoCorrectSpell.tip" = "Consulta además el diccionario del sistema: una palabra real nunca se convierte, y una que solo conoce en la otra distribución, sí. Necesita un diccionario para el idioma de una distribución.";
+"settings.dict.button" = "Diccionarios…";
+"settings.dict.title" = "Diccionarios del sistema";
+"settings.dict.hint" = "Diccionarios de Windows que usa la opción. La instalación necesita internet y derechos de administrador.";
+"settings.dict.installed" = "Instalado";
+"settings.dict.missing" = "No instalado";
+"settings.dict.none" = "Windows no tiene diccionario";
+"settings.dict.installing" = "Instalando…";
+"settings.dict.install" = "Instalar";
+"settings.dict.cancelled" = "Cancelado.";
+"settings.dict.failed" = "No instalado (error %@).";
+"settings.dict.restart" = "Instalado. Reinicia Windows si sigue apareciendo como ausente.";
+"settings.autoCorrectUnavailable" = "Necesita distribuciones de escrituras distintas, p. ej. inglesa y una cirílica. Las distribuciones de una misma escritura (%@) no se distinguen de forma fiable: usa el atajo.";
 
 // per-app features (stored as exception lists)
 "settings.credits" = "Agradecimientos";
@@ -39,7 +50,7 @@
 "settings.exc.choose" = "Elegir…";
 "settings.exc.remove" = "Quitar";
 "settings.exc.done" = "Listo";
-"settings.exc.info" = "Los terminales, editores de código, máquinas virtuales y escritorios remotos están en la lista desde el principio, con todo desactivado: ahí se escriben comandos o código, o las teclas van a otro sistema con su propia distribución. Marca lo que deba funcionar o quita la app de la lista. Figma también está: su lienzo toma el texto escrito como atajos de herramientas.";
+"settings.exc.info" = "Terminales, editores de código, máquinas virtuales, escritorios remotos y Figma están en la lista desde el principio, con ambas funciones desactivadas. Marca lo que deba funcionar o quita la app.";
 "settings.exc.auto" = "Autocorrección";
 "settings.exc.auto.tip" = "La autocorrección funciona en esta app.";
 "settings.exc.hotkey" = "Atajo";
@@ -51,7 +62,7 @@
 "settings.learned.reset" = "Restablecer";
 "settings.learned.cancel" = "Cancelar";
 "settings.learned.title" = "Palabras aprendidas";
-"settings.learned.hint" = "Palabras que corregiste con el atajo después de que la autocorrección las dejara, y autocorrecciones que deshiciste. Con la primera corrección la palabra es candidata, con la tercera queda confirmada; una casilla marcada es una decisión que sigue la autocorrección, una vacía, una candidata. Marca, desmarca, añade (+) o elimina (−); un «Se convierte en» vacío deja la palabra como se escribió.";
+"settings.learned.hint" = "Palabras que corregiste con el atajo y autocorrecciones que deshiciste. Marcada: la autocorrección la sigue. Sin marcar: candidata, se confirma a la tercera corrección. Un «Se convierte en» vacío deja la palabra como se escribió.";
 "settings.learned.keep" = "dejar como se escribió";
 "settings.learned.confirm" = "¿Olvidar las %@ palabras aprendidas?";
 "settings.learned.confirmInfo" = "La autocorrección volverá a su propio criterio para ellas. Esto no se puede deshacer.";

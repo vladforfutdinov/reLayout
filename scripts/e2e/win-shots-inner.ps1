@@ -62,13 +62,14 @@ $tray = [Shot]::Wait('ReLayoutTrayWnd'); if ($tray -eq 0) { throw 'no tray windo
 [void][Shot]::PostMessageW($tray, $WM_COMMAND, [IntPtr]1, [IntPtr]0)
 $set = [Shot]::Wait('ReLayoutSettingsWnd'); if ($set -eq 0) { throw 'no settings window' }
 Start-Sleep -Milliseconds 1500; [Shot]::Save($set, "$Out\settings.png")
-foreach ($w in @(@{ id = 111; cls = 'ReLayoutExceptionsWnd'; name = 'exceptions' }, @{ id = 117; cls = 'ReLayoutLearnedWnd'; name = 'learned' })) {
+foreach ($w in @(@{ id = 111; cls = 'ReLayoutExceptionsWnd'; name = 'exceptions' }, @{ id = 117; cls = 'ReLayoutLearnedWnd'; name = 'learned' }, @{ id = 125; cls = 'ReLayoutDictionariesWnd'; name = 'dictionaries'; plain = $true })) {
   [void][Shot]::PostMessageW($set, $WM_COMMAND, [IntPtr]$w.id, [IntPtr]0)
   $h = [Shot]::Wait($w.cls); if ($h -eq 0) { throw "no $($w.name) window" }
-  [Shot]::Hover($h); Start-Sleep -Milliseconds 1500; [Shot]::Save($h, "$Out\$($w.name).png")
+  if (-not $w.plain) { [Shot]::Hover($h) }
+  Start-Sleep -Milliseconds 1500; [Shot]::Save($h, "$Out\$($w.name).png")
   # The check box in the first row: Learned's first column; Per-app features' Auto-correct column.
   $dx = if ($w.name -eq 'learned') { 16 } else { 337 }
-  [Shot]::ClickFirstRow($h, $dx); Start-Sleep -Milliseconds 800; [Shot]::Save($h, "$Out\$($w.name)-clicked.png")
+  if (-not $w.plain) { [Shot]::ClickFirstRow($h, $dx); Start-Sleep -Milliseconds 800; [Shot]::Save($h, "$Out\$($w.name)-clicked.png") }
   # Modal: Settings takes no input while the window is open, and again after.
   "$($w.name) open: settings enabled=$([Shot]::IsWindowEnabled($set))" | Add-Content "$Out\modal.txt"
   [void][Shot]::PostMessageW($h, $WM_CLOSE, [IntPtr]0, [IntPtr]0); Start-Sleep -Milliseconds 500

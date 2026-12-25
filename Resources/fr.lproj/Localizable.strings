@@ -26,10 +26,21 @@
 "settings.autoCorrect" = "Corriger la disposition automatiquement";
 "settings.autoCorrectEnter" = "Corriger avec Entrée (nouvelle ligne seulement)";
 "settings.autoCorrectSimilar" = "Entre dispositions proches (expérimental)";
-"settings.autoCorrectSimilar.tip" = "Convertit un mot saisi sur la disposition d’une langue qui se lit comme une autre langue de la même écriture, p. ex. de l’allemand tapé sur la disposition anglaise (« yeit » → « zeit »), et inversement. Les deux langues ne se distinguent que par leurs lettres propres : les mots communs restent intacts et certaines erreurs passent. Paires comme en ↔ de ou uk ↔ ru. Disponible seulement si deux dispositions d’une même écriture et de langues différentes sont activées, p. ex. anglais et allemand.";
-"settings.autoCorrectSpell" = "Vérifier avec le dictionnaire du système (expérimental)";
-"settings.autoCorrectSpell.tip" = "Consulte le dictionnaire orthographique du système avant de convertir : un vrai mot reste intact même s’il paraît étrange, et un mot que le dictionnaire ne connaît que dans l’autre disposition est converti. Disponible uniquement si le système dispose d’un dictionnaire orthographique pour la langue d’une disposition activée.";
-"settings.autoCorrectUnavailable" = "La correction automatique nécessite des dispositions d’alphabets différents, par ex. anglais et n’importe quelle cyrillique. Celles d’un même alphabet (%@) ne se distinguent pas de façon fiable : utilisez le raccourci.";
+"settings.autoCorrectSimilar.tip" = "Corrige un mot saisi avec une autre disposition de la même écriture, p. ex. de l’allemand sur la disposition anglaise (« yeit » → « zeit »). Moins fiable : les mots communs aux deux langues sont laissés tels quels. Il faut deux dispositions d’une même écriture et de langues différentes.";
+"settings.autoCorrectSpell" = "Utiliser les dictionnaires du système";
+"settings.autoCorrectSpell.tip" = "Interroge aussi le dictionnaire du système : un vrai mot n’est jamais converti, et un mot qu’il ne connaît que dans l’autre disposition l’est. Il faut un dictionnaire pour la langue d’une disposition.";
+"settings.dict.button" = "Dictionnaires…";
+"settings.dict.title" = "Dictionnaires système";
+"settings.dict.hint" = "Dictionnaires de Windows utilisés par l’option. L’installation demande Internet et les droits d’administrateur.";
+"settings.dict.installed" = "Installé";
+"settings.dict.missing" = "Non installé";
+"settings.dict.none" = "Windows n’a pas de dictionnaire";
+"settings.dict.installing" = "Installation…";
+"settings.dict.install" = "Installer";
+"settings.dict.cancelled" = "Annulé.";
+"settings.dict.failed" = "Non installé (erreur %@).";
+"settings.dict.restart" = "Installé. Redémarrez Windows s’il apparaît encore comme manquant.";
+"settings.autoCorrectUnavailable" = "Il faut des dispositions d’écritures différentes, p. ex. anglaise et cyrillique. Les dispositions d’une même écriture (%@) ne se distinguent pas de façon fiable : utilisez le raccourci.";
 
 // per-app features (stored as exception lists)
 "settings.credits" = "Remerciements";
@@ -39,7 +50,7 @@
 "settings.exc.choose" = "Choisir…";
 "settings.exc.remove" = "Retirer";
 "settings.exc.done" = "Terminé";
-"settings.exc.info" = "Les terminaux, éditeurs de code, machines virtuelles et bureaux à distance sont dans la liste dès le départ, tout désactivé : on y tape des commandes ou du code, ou les touches vont à un autre système avec sa propre disposition. Cochez ce qui doit fonctionner, ou retirez l'app de la liste. Figma y est aussi : son canevas prend le texte tapé pour des raccourcis d'outils.";
+"settings.exc.info" = "Terminaux, éditeurs de code, machines virtuelles, bureaux à distance et Figma sont dans la liste dès le départ, les deux fonctions désactivées. Cochez ce qui doit fonctionner ou retirez l’app.";
 "settings.exc.auto" = "Correction auto";
 "settings.exc.auto.tip" = "La correction automatique fonctionne dans cette app.";
 "settings.exc.hotkey" = "Raccourci";
@@ -51,7 +62,7 @@
 "settings.learned.reset" = "Réinitialiser";
 "settings.learned.cancel" = "Annuler";
 "settings.learned.title" = "Mots appris";
-"settings.learned.hint" = "Mots que vous avez corrigés avec le raccourci après que la correction automatique les a laissés, et corrections automatiques que vous avez annulées. À la première correction le mot est candidat, à la troisième il est confirmé ; une case cochée est une décision que suit la correction automatique, une case vide un candidat. Cochez, décochez, ajoutez (+) ou retirez (−) ; un « Devient » vide laisse le mot tel que saisi.";
+"settings.learned.hint" = "Mots que vous avez corrigés avec le raccourci et corrections automatiques que vous avez annulées. Coché : la correction automatique le suit. Non coché : un candidat, confirmé à la troisième correction. Un « Devient » vide garde le mot tel que saisi.";
 "settings.learned.keep" = "laisser tel que saisi";
 "settings.learned.confirm" = "Oublier les %@ mots appris ?";
 "settings.learned.confirmInfo" = "La correction automatique reviendra à son propre jugement pour ces mots. Cette action est irréversible.";

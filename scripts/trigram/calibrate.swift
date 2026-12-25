@@ -7,13 +7,14 @@
 //   left   not converted
 //   false  typed on its own layout and converted anyway
 // Left out: the neighbours that release a short or ambiguous word (it counts as left),
-// learned words, the spell checker, capitals. Words the language's layout cannot type in
+// learned words, capitals; the spell checker unless `--spell` is given (the system
+// dictionaries of this Mac, as the "check spelling" option uses them). Words the language's layout cannot type in
 // its own script are skipped.
 //
 // Needs layouts.tsv (written by calibrate.py), models/ and holdout/ (`build-all.sh --holdout`).
 // Run from the repo root (macOS):
-//   swiftc -O Core/*.swift scripts/trigram/calibrate.swift -o /tmp/calibrate && /tmp/calibrate [code ...]
-import Foundation
+//   swiftc -O Core/*.swift scripts/trigram/calibrate.swift -o /tmp/calibrate && /tmp/calibrate [--spell] [code ...]
+import AppKit
 
 struct SampledLayout: AutoLayout {
     let charToStroke: [String: KeyStroke], strokeToChar: [KeyStroke: String]
@@ -41,6 +42,45 @@ struct SampledLayout: AutoLayout {
 @main enum Calibrate {
     static let dir = "scripts/trigram/"
     static var models: [String: TrigramModel?] = [:]
+    static var spell: (isWord: SpellCheck, guesses: (String, String) -> [String]?)?
+    static let spellLanguages: [String: String] = {
+        var m: [String: String] = [:]
+        for id in NSSpellChecker.shared.availableLanguages {
+            let code = String(id.prefix(2))
+            if m[code] == nil || id == code { m[code] = id }
+        }
+        return m
+    }()
+
+    /// Languages whose dictionary refused its warm-up non-word, as the app asks: one that is
+    /// listed but not installed finds no mistake in any text.
+    static var spellWorking: Set<String> = []
+
+    static func checked(_ w: String, _ id: String) -> Bool {
+        NSSpellChecker.shared.checkSpelling(of: w, startingAt: 0, language: id, wrap: false,
+                                            inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
+    }
+
+    static func warmUpSpell(_ layouts: [SampledLayout]) {
+        let words = spellWarmUp(layouts).compactMap { w in spellLanguages[w.lang].map { (lang: w.lang, id: $0, word: w.word) } }
+        for w in words { _ = checked(w.word, w.id) }
+        RunLoop.current.run(until: Date().addingTimeInterval(10))
+        spellWorking = Set(words.filter { !checked($0.word, $0.id) }.map(\.lang))
+        let missing = words.map(\.lang).filter { !spellWorking.contains($0) }.sorted().joined(separator: " ")
+        print("listed dictionaries that pass a non-word, counted as missing: \(missing)")
+    }
+
+    static func isWord(_ w: String, _ lang: String) -> Bool? {
+        guard spellWorking.contains(lang), let id = spellLanguages[lang] else { return nil }
+        return NSSpellChecker.shared.checkSpelling(of: w, startingAt: 0, language: id, wrap: false,
+                                                   inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
+    }
+
+    static func guesses(_ w: String, _ lang: String) -> [String]? {
+        guard spellWorking.contains(lang), let id = spellLanguages[lang] else { return [] }
+        return NSSpellChecker.shared.guesses(forWordRange: NSRange(location: 0, length: (w as NSString).length),
+                                             in: w, language: id, inSpellDocumentWithTag: 0) ?? []
+    }
 
     static func rows(_ path: String, _ separator: Character) -> [[String]] {
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { fatalError("cannot read \(path)") }
@@ -76,7 +116,7 @@ struct SampledLayout: AutoLayout {
         let (action, _) = evaluateBoundary(
             word: word, trail: trail, cur: cur, enabled: enabled, run: &run, edits: &edits, learned: &learned,
             chainTarget: &chain, excluded: { false },
-            decide: { autoDecision($0, strokes: $1, cur: cur, enabled: enabled, model: model, learned: $2, sameScript: false, spell: nil) })
+            decide: { autoDecision($0, strokes: $1, cur: cur, enabled: enabled, model: model, learned: $2, sameScript: false, spell: spell) })
         if case .fix(let fix, _) = action { return fix.text }
         return nil
     }
@@ -108,7 +148,9 @@ struct SampledLayout: AutoLayout {
             guard let k = keys["com.apple.keylayout." + f[3]] else { fatalError("layouts.tsv has no \(f[3]): run calibrate.py") }
             return SampledLayout(f[0], k)
         }
-        let only = Set(CommandLine.arguments.dropFirst())
+        let args = CommandLine.arguments.dropFirst()
+        if args.contains("--spell") { warmUpSpell(layouts); spell = (isWord, guesses) }
+        let only = Set(args.filter { $0 != "--spell" })
         print("typed      right  wrong   left   false")
         for a in layouts {
             for b in layouts where ["en", "ru"].contains(b.languageCode!) && a.script != b.script && a.languageCode != "en" {

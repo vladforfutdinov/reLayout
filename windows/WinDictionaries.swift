@@ -3,7 +3,7 @@ import ReLayoutCore
 import RelayoutNative
 
 // "System dictionaries" window: which languages of the installed layouts have a
-// Windows spelling dictionary, and a button that installs the missing ones. Opened
+// Windows spelling dictionary, with a button in the row of a missing one that installs it. Opened
 // from Settings, next to the spell-check option that uses them.
 
 private let idDictHint:    Int = 401
@@ -23,7 +23,7 @@ private var dictColors = ThemeColors.current()
 private var dictBrush: HBRUSH?
 private let dictThemeTimer: UINT_PTR = 1
 private var dictClientH: Int32 = 200
-private let dictClientW: Int32 = 340
+private var dictClientW: Int32 = 340   // wider when a language name needs it
 
 private var dictRows: [(name: String, state: DictionaryState)] = []
 private var dictInstalling = false   // outlives the window: the install runs on
@@ -119,16 +119,19 @@ private func buildDictionaries(_ hwnd: HWND?) {
     if let b = dictBrush { DeleteObject(UnsafeMutableRawPointer(b)) }
     dictBrush = CreateSolidBrush(dictColors.background)
     applyTitleBarTheme(hwnd, dark: dictColors.dark)
-    let font = uiFont(dpi: dictDpi), width = dictClientW - 32
+    let font = uiFont(dpi: dictDpi)
     func textWidth(_ text: String) -> Int32 { uiTextWidth(text, hwnd, font: font, dpi: dictDpi) }
+    let installW = textWidth(L("settings.dict.install")) + 20
+    let stateW = [L("settings.dict.installed"), L("settings.dict.missing"), L("settings.dict.none"), L("settings.dict.installing")]
+        .map(textWidth).max()! + 4
+    let widestName = dictRows.prefix(dictMaxRows).map { textWidth($0.name) }.max() ?? 0
+    dictClientW = min(max(340, 32 + widestName + 4 + 16 + installW + stateW), 560)
+    let width = dictClientW - 32
     let hint = L("settings.dict.hint")
     let hintH = measureWrapped(hint, wrapWidth: dsc(width), hwnd, font: font).cy * 96 / dictDpi + 4
     makeDictControl("STATIC", hint, 0, 16, 16, width, hintH, hwnd, idDictHint)
     var y = 16 + hintH + 12
     // A row: the language, its Install button where one applies, the state flush right.
-    let installW = textWidth(L("settings.dict.install")) + 20
-    let stateW = [L("settings.dict.installed"), L("settings.dict.missing"), L("settings.dict.none"), L("settings.dict.installing")]
-        .map(textWidth).max()! + 4
     let nameW = width - stateW - installW - 16
     for (i, row) in dictRows.prefix(dictMaxRows).enumerated() {
         makeDictControl("STATIC", row.name, Int32(0x4000 /* SS_ENDELLIPSIS */), 16, y + 3, nameW, 20, hwnd, idDictName + i)
@@ -232,6 +235,7 @@ private func dictionariesWndProc(_ hwnd: HWND?, _ msg: UINT, _ wParam: WPARAM, _
     case UINT(WM_DESTROY):
         endModal(hwnd)
         dictHwnd = nil
+        if !dictInstalling { dictMessage = "" }   // an outcome that arrives later waits for the next opening
         if let b = dictBrush { DeleteObject(UnsafeMutableRawPointer(b)); dictBrush = nil }
     default:
         break
@@ -253,7 +257,6 @@ func openDictionaries(owner: HWND?) {
     dictHwnd = createWindow(dictClassW, title: L("settings.dict.title"), width: 360, height: 300, owner: owner, popup: true)
     guard let hwnd = dictHwnd else { return }
     dictDpi = windowDpi(hwnd)
-    if !dictInstalling { dictMessage = "" }
     buildDictionaries(hwnd)
     startThread { refreshDictionaryStates() }   // asked afresh at every opening, off the UI thread
     sizeCenteredOverOwner(hwnd, owner: owner, clientWidth: dsc(dictClientW), clientHeight: dsc(dictClientH))

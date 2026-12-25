@@ -4,6 +4,15 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.6.0 — Windows: the Russian dictionary measured, the dictionaries window reviewed again
+
+- With the Russian dictionary installed in the VM through the new window (English, Russian and Ukrainian answering, the ten comparison languages still without one), `calibrate.swift` with `relayout_spell_check`: "ru on en" 97.9 right / 0.0 wrong / 2.1 left / 0.00 false against 97.7 / 0.0 / 2.3 / 0.02 for the trigrams alone, "en on ru" 98.7 / 0.0 / 1.3 / 0.00 against 98.3 / 0.0 / 1.7 / 0.00. What the dictionary adds are short real words the trigrams leave ("куда", "туда", "суд", "рука"; "where", "city", "duty"). The directions between Russian and the ten languages move by 0.1 at most, as only the Russian side has a dictionary.
+- Cost with three dictionaries: 390 104 calls, mean 0.055 ms, p99 0.125 ms, the slowest 7.0 ms, none without an answer; a word that asks makes 2.98 calls (6 at most) and takes 0.165 ms on average, 9.6 ms at most; the first call after 60 s of idling took 17 ms once.
+- Review of the reworked window (third and last round): the window was 340 wide whatever the language, and a row reserves the widest state and the Install button, which left 35–75 units for the language name in German, Ukrainian, Japanese, Belarusian and Russian ("Ukrai…"); its width now follows the widest name, 340 to 560. An outcome that arrived while the window was closed was wiped at the next opening; the message is now cleared when the window closes with no install running. Unconfirmed and left: a reopening that races the end of an install can offer Install once more until the next opening; Enter held on Install moves focus to Done.
+- Seen on the way: after a DISM install Windows Settings still offered "Download" for the feature and downloaded it again; `dism /Remove-Capability` then refused with 0x800f0825 (`CBS_E_CANNOT_REMOVE`, the base package "Superseded", `Language.OCR` installed next to it). The app reads the spell checker, not Settings, and showed the dictionary at once, without a restart. No removal is offered.
+
+---
+
 ## After v1.6.0 — macOS: a dictionary the user adds is used
 
 - macOS has no way to install a system dictionary from a program, so there is no Dictionaries window there. What it has: Hunspell files (`ka.aff`, `ka.dic`) copied into `~/Library/Spelling` are served by a second system service, OpenSpell (vendor "Open", shown as "(Library)" in System Settings → Keyboard → Spelling), enabled without a tick from the user, and `NSSpellChecker` lists the language and checks words by its code.

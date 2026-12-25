@@ -26,7 +26,6 @@ Today auto-correct fixes a word at its boundary and holds the keys typed meanwhi
 
 32 languages have a model (`scripts/trigram/languages.tsv`); these do not, each for its own reason.
 
-- **Hebrew in a real field.** The model ships, but auto-correct's erase-and-type has never been run in a right-to-left field. An e2e pass with a Hebrew layout (like `RELAYOUT_E2E_THAI`) before the release that carries the models.
 - **Arabic, Persian.** The Arabic layout has a key that types two letters (لا), and the lists carry vowel marks `gen.py` drops; the same right-to-left question.
 - **Armenian.** No FrequencyWords list; an OPUS one would do. The macOS layout follows QWERTY by sound, so expect a margin like Georgian's.
 - **Serbian, Macedonian.** The Latin and the Cyrillic Serbian layout both report `sr`, so one model file cannot serve both; the lookup needs the script in the key first.

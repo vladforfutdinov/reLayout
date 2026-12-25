@@ -28,6 +28,8 @@ private let dictClientW: Int32 = 340
 private var dictRows: [(name: String, state: DictionaryState)] = []
 private var dictInstalling = false   // outlives the window: the install runs on
 private var dictInstallingTag = ""
+private var dictListEndY: Int32 = 0, dictBottomH: Int32 = 0   // where the rows end; the bar and the message under them
+private var dictBottomShown = false
 private var dictBarRuns: Bool?       // what the bar was last told; nil for a new bar
 private var dictMessage = ""
 // Basic typing features Windows installed without a spelling dictionary showing up
@@ -67,10 +69,33 @@ private func setText(_ hwnd: HWND?, _ id: Int, _ text: String) {
     text.withCString(encodedAs: UTF16.self) { _ = SetWindowTextW(GetDlgItem(hwnd, Int32(id)), $0) }
 }
 
+/// Places Done under the list, or under the bar and the message while there is one to show.
+private func placeDictionaryBottom(_ hwnd: HWND?) {
+    dictBottomShown = dictInstalling || !dictMessage.isEmpty
+    let doneY = dictListEndY + (dictBottomShown ? dictBottomH : 0) + 12
+    ShowWindow(GetDlgItem(hwnd, Int32(idDictStatus)), dictBottomShown ? SW_SHOW : SW_HIDE)
+    var r = RECT()
+    let done = GetDlgItem(hwnd, Int32(idDictDone))
+    GetWindowRect(done, &r)
+    var corner = POINT(x: r.left, y: r.top)
+    ScreenToClient(hwnd, &corner)
+    SetWindowPos(done, nil, corner.x, dsc(doneY), 0, 0, UINT(SWP_NOSIZE | SWP_NOZORDER))
+    dictClientH = doneY + 28 + 16
+}
+
 /// Shows `dictRows`, the progress bar and the message as they are now.
 private func showDictionaryStates(_ hwnd: HWND?) {
     for (i, row) in dictRows.enumerated() { setText(hwnd, idDictState + i, stateText(row.state)) }
     setText(hwnd, idDictStatus, dictMessage)
+    if dictBottomShown != (dictInstalling || !dictMessage.isEmpty) {
+        placeDictionaryBottom(hwnd)
+        var window = RECT(), client = RECT()
+        GetWindowRect(hwnd, &window)
+        GetClientRect(hwnd, &client)
+        let frame = (window.bottom - window.top) - client.bottom
+        SetWindowPos(hwnd, nil, 0, 0, window.right - window.left, dsc(dictClientH) + frame, UINT(SWP_NOMOVE | SWP_NOZORDER))
+        InvalidateRect(hwnd, nil, true)
+    }
     // Only on a change: setting the marquee again restarts its run.
     if dictBarRuns != dictInstalling {
         dictBarRuns = dictInstalling
@@ -113,17 +138,20 @@ private func buildDictionaries(_ hwnd: HWND?) {
                         hwnd, idDictState + i)
         y += 28
     }
+    dictListEndY = y
     y += 8
     makeDictControl("msctls_progress32", "", Int32(0x08 /* PBS_MARQUEE */), 16, y, width, 6, hwnd, idDictBar)
     y += 14
     let statusH = measureWrapped(L("settings.dict.restart"), wrapWidth: dsc(width), hwnd, font: font).cy * 96 / dictDpi + 4
     makeDictControl("STATIC", "", 0, 16, y, width, statusH, hwnd, idDictStatus)
-    y += statusH + 12
+    y += statusH
+    dictBottomH = y - dictListEndY
+    y += 12
     let doneW = max(textWidth(L("settings.exc.done")) + 24, 80)
     makeDictControl("BUTTON", L("settings.exc.done"), Int32(WS_TABSTOP) | Int32(BS_DEFPUSHBUTTON),
                     dictClientW - 16 - doneW, y, doneW, 28, hwnd, idDictDone)
-    dictClientH = y + 28 + 16
     dictBarRuns = nil
+    placeDictionaryBottom(hwnd)
     showDictionaryStates(hwnd)
 }
 

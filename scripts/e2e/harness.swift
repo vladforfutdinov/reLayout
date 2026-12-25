@@ -506,6 +506,42 @@ func runThai(_ h: Harness, _ ids: [String]) -> Int {
     return failures
 }
 
+/// Auto-correct and the hotkey with ABC and Hebrew as the only layouts: the erase and the
+/// retype in right-to-left text (RELAYOUT_E2E_HEBREW). Hebrew keys: a ש, k ל, u ו, o ם.
+/// A word per scenario: one fixed, then typed again after a click, is learned as kept.
+func runHebrew(_ h: Harness, _ ids: [String]) -> Int {
+    let hebrew = "com.apple.keylayout.Hebrew"
+    defer { cleanup() }
+    guard enableOnly(latin, hebrew, insteadOf: ids) else { return 1 }
+
+    reset(h); type("akuo ")
+    expect(h, "hebrew: a word typed on ABC is fixed", "שלום ", layout: hebrew)
+    reset(h, "אני "); type("cceav ")
+    expect(h, "hebrew: fixed after Hebrew text", "אני בבקשה ", layout: hebrew)
+    reset(h, "ab "); type("njac ")
+    expect(h, "hebrew: fixed after Latin text", "ab מחשב ", layout: hebrew)
+
+    reset(h); select(hebrew); type("hello ")
+    expect(h, "hebrew: English typed on Hebrew is fixed", "hello ", layout: latin)
+    reset(h, "אני "); select(hebrew); type("through ")
+    expect(h, "hebrew: English fixed after Hebrew text", "אני through ", layout: latin)
+
+    reset(h); select(hebrew); type("vhuo ")
+    expect(h, "hebrew: a Hebrew word typed right stays", "היום ", layout: hebrew, settle: 700)
+    reset(h); type("thing ")
+    expect(h, "hebrew: an English word typed right stays", "thing ", layout: latin, settle: 700)
+
+    reset(h, "אני "); type("hkso"); hotkey()
+    expect(h, "hebrew: the hotkey converts the typed word", "אני ילדם", layout: hebrew)
+    hotkey()
+    expect(h, "hebrew: its undo", "אני hkso", layout: latin)
+    reset(h, "שלום", selectAll: true); select(hebrew); hotkey()
+    expect(h, "hebrew: a selection converts", "akuo", layout: latin)
+
+    print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
+    return failures
+}
+
 func runScenarios(_ h: Harness) -> Int {
     requireFocus(h)
     pause(300)
@@ -516,6 +552,7 @@ func runScenarios(_ h: Harness) -> Int {
         if asked("RELAYOUT_E2E_THAI") { return runThai(h, ids) }
         if asked("RELAYOUT_E2E_SPANISH") { return runSpanish(h, ids) }
         if asked("RELAYOUT_E2E_FRENCH") { return runFrench(h, ids) }
+        if asked("RELAYOUT_E2E_HEBREW") { return runHebrew(h, ids) }
     }
     guard let l = ids.first(where: { ["com.apple.keylayout.ABC", "com.apple.keylayout.US"].contains($0) }),
           let c = ids.first(where: { $0.contains("Russian") || $0.contains("Ukrainian") }) else {

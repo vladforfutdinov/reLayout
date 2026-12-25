@@ -562,14 +562,10 @@ func runScenarios() -> Int32 {
     expect("modifier tap: and on again", milk.1 + " ", cyrillic: true)
 
     if spell {
-        // Typos in a wrong-layout word: the trigrams alone leave them or convert them
-        // as typed; the dictionary repairs the conversion (one edit away).
-        let doubled = String(hello.0.prefix(4)) + String(Array(hello.0)[3]) + String(hello.0.dropFirst(4))
-        reset(); type(doubled + " ")
-        expect("spell: a doubled letter is repaired", hello.1 + " ", cyrillic: true)
-        let a = Array(hello.0), swapped = String([a[0], a[2], a[1]] + a[3...])
-        reset(); type(swapped + " ")
-        expect("spell: swapped letters are repaired", hello.1 + " ", cyrillic: true)
+        // "рука" (Russian and Ukrainian) on the Latin layout is short of the trigrams'
+        // margin: the dictionary alone converts it.
+        reset(); type("herf ")
+        expect("spell: a word only the dictionary knows is converted", "рука ", cyrillic: true)
     }
 
     reset(); type(hello.0 + "\r")

@@ -63,7 +63,7 @@ int32_t relayout_dead_pairs(void *hkl, uint16_t *out, int32_t cap);
 /// ("ru"; "en" also matches an "en-US" dictionary). Returns 1 or 0.
 int32_t relayout_spell_supported(const uint16_t *lang);
 
-/// Loads what a check and suggestions in `lang` need, by asking both about `word`.
+/// Loads what a check in `lang` needs, by asking about `word`.
 /// Slow on first use: waits up to 5 s; not for the keyboard hook.
 void relayout_spell_warm(const uint16_t *lang, const uint16_t *word);
 
@@ -71,11 +71,6 @@ void relayout_spell_warm(const uint16_t *lang, const uint16_t *word);
 /// Returns 1 when it is spelled right, 0 when misspelled, -1 when there is no
 /// dictionary for `lang` or the check failed.
 int32_t relayout_spell_check(const uint16_t *lang, const uint16_t *word);
-
-/// The spell checker's suggestions for `word` in `lang`, joined by '\n' into `buf`
-/// (cap: its size in UTF-16 units, terminator included; suggestions that do not
-/// fit are dropped). Returns the number written, or -1 with no dictionary/error.
-int32_t relayout_spell_suggest(const uint16_t *lang, const uint16_t *word, uint16_t *buf, int32_t cap);
 
 #ifdef __cplusplus
 }

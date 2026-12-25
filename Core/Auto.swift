@@ -229,33 +229,39 @@ public func spellWarmUp<L: AutoLayout>(_ enabled: [L]) -> [(lang: String, word: 
     return out
 }
 
-/// Whether `w` is a word of `script`, by the dictionaries of `scriptLanguages`.
+/// Whether `w` is a word of `script`, by the dictionaries of `scriptLanguages`. A word they
+/// have only capitalized counts ("москва"); its all-capitals form is not asked, a dictionary
+/// passes any string written that way.
 /// - Returns: true if one has the word; false if none has it and every enabled layout's
-///   language answered; nil otherwise (a layout's language without a dictionary may still
-///   have the word, and the common languages cannot speak for it).
+///   language answered; nil otherwise (a layout's language without a dictionary, or a layout
+///   of unknown language, may still have the word, and the common languages cannot speak for it).
 func spelledRight<L: AutoLayout>(_ w: String, _ script: Script, enabled: [L], _ isWord: SpellCheck) -> Bool? {
     let own = Set(enabled.filter { $0.script == script }.compactMap(\.languageCode))
-    var any: Bool?, silent = false
+    let capitalized = w.prefix(1).uppercased() + w.dropFirst()
+    var any: Bool?, silent = enabled.contains { $0.script == script && $0.languageCode == nil }
     for l in scriptLanguages(script, enabled: enabled) {
         guard let r = isWord(w, l) else { silent = silent || own.contains(l); continue }
-        if r { return true }
+        if r || (capitalized != w && isWord(capitalized, l) == true) { return true }
         any = false
     }
     return silent ? nil : any
 }
 
-// Rule A2 (HISTORY, after v1.3.14): measured on FrequencyWords 20k, it raised
-// recall and lowered false positives on every en <-> ru/uk run.
-public let spellOverrideMinLetters = 4
+public let spellOverrideMinLetters = 3
 
-/// Refines a cross-script `decideAutoTarget` result with a system dictionary.
-/// - A conversion is dropped when the typed word is spelled right in its script
-///   and the conversion is not; when both are words the trigram decision stands.
-/// - A word the trigrams leave alone is converted when it is junk to them, no
-///   dictionary of its script has it, and a dictionary of the other script has its
-///   conversion (pure letters, `spellOverrideMinLetters`+ letters).
-/// Same-script results and learned `.keep` words are left as they are.
-/// - Returns: the refined decision; nil to leave the word.
+/// The system dictionary's vote next to the trigrams' (`decided`) on a cross-script
+/// conversion: the word is converted when one of the two is for it and the other is not
+/// against.
+/// - The dictionary is for a conversion when no dictionary of the typed word's script has
+///   the word and one of the other script has its conversion; against when it is the other
+///   way round; silent otherwise (pure letters, `spellOverrideMinLetters`+ of them, no
+///   abbreviation).
+/// - The trigrams are against a conversion that reads worse than the typed word, by the
+///   models of the two scripts' languages; silent when a script has no model. They are
+///   asked first: the dictionary is slow. No `autoPlausible` gate here: names are junk to
+///   the models, and the dictionary is what knows them.
+/// Same-script results and learned verdicts are left as they are.
+/// - Returns: the decision; nil to leave the word.
 public func spellCheckedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                                               decided: (target: L, out: String, ambiguous: Bool)?,
                                               model: (String) -> TrigramModel?,
@@ -271,91 +277,21 @@ public func spellCheckedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
         return d
     }
     guard learned(learnedKey(w)) != .keep, w.count >= spellOverrideMinLetters, w.allSatisfy(\.isLetter),
-          !isAbbreviation(w), let lang = cur.languageCode, let m = model(lang), m.score(w) < autoGarbage,
-          spelledRight(w, cur.script, enabled: enabled, isWord) == false else { return nil }
+          !isAbbreviation(w) else { return nil }
+    func reads(_ s: String, _ script: Script) -> Float? {
+        scriptLanguages(script, enabled: enabled).compactMap { model($0)?.score(s) }.max()
+    }
+    let typed = reads(w, cur.script)
+    var misspelled: Bool?
     for t in enabled where t.script != cur.script {
-        guard let out = convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter),
-              spelledRight(out, t.script, enabled: enabled, isWord) == true
+        guard let out = convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter)
         else { continue }
-        return (t, out, false)
+        if let typed, let converted = reads(out, t.script), converted < typed { continue }
+        if misspelled == nil { misspelled = spelledRight(w, cur.script, enabled: enabled, isWord) == false }
+        guard misspelled == true else { return nil }
+        if spelledRight(out, t.script, enabled: enabled, isWord) == true { return (t, out, false) }
     }
     return nil
-}
-
-
-/// The system spell checker's suggestions for a misspelled `word` in language `lang`.
-public typealias SpellGuesses = (_ word: String, _ lang: String) -> [String]
-
-/// True when `a` and `b` differ by one edit: a substituted, inserted or deleted
-/// letter, or two adjacent letters swapped.
-public func isOneEdit(_ a: String, _ b: String) -> Bool {
-    let x = Array(a), y = Array(b)
-    if x.count == y.count {
-        let diff = x.indices.filter { x[$0] != y[$0] }
-        if diff.count == 1 { return true }
-        return diff.count == 2 && diff[1] == diff[0] + 1 && x[diff[0]] == y[diff[1]] && x[diff[1]] == y[diff[0]]
-    }
-    let (long, short) = x.count > y.count ? (x, y) : (y, x)
-    guard long.count == short.count + 1 else { return false }
-    var i = 0
-    while i < short.count, long[i] == short[i] { i += 1 }
-    return long[(i + 1)...].elementsEqual(short[i...])
-}
-
-/// The one dictionary word a misspelled conversion was most likely meant to be:
-/// first one doubled letter removed or two adjacent letters swapped, else the
-/// system's guesses one edit away. Nil unless exactly one candidate remains.
-func repairedSpelling(_ out: String, langs: [String], isWord: SpellCheck, guesses: SpellGuesses) -> String? {
-    let chars = Array(out)
-    guard chars.count >= 2 else { return nil }
-    var own = Set<String>()
-    for i in 0..<(chars.count - 1) {
-        var c = chars
-        if chars[i] == chars[i + 1] { c.remove(at: i) } else { c.swapAt(i, i + 1) }
-        own.insert(String(c))
-    }
-    let words = own.filter { w in w.count >= spellOverrideMinLetters && langs.contains { isWord(w, $0) == true } }
-    if words.count == 1 { return words.first }
-    var guessed = Set<String>()
-    for l in langs {
-        for g in guesses(out, l) where g.count >= spellOverrideMinLetters && g.allSatisfy(\.isLetter)
-            && g.first?.isUppercase == false && isOneEdit(out, g) {
-            guessed.insert(g)
-        }
-    }
-    return guessed.count == 1 ? guessed.first : nil
-}
-
-/// Repairs a one-letter typo in a wrong-layout word on top of `spellCheckedTarget`
-/// (`decided`): a conversion that is not a dictionary word ("ghbddtn" ->
-/// "приввет") becomes the single dictionary word `repairedSpelling` finds
-/// ("привет"); a word left alone is converted when its conversion repairs to one.
-/// The typed word must be pure letters, `spellOverrideMinLetters`+ long, not
-/// capitalized, junk to its own model and misspelled in its script.
-/// - Returns: the decision and whether a typo was repaired; nil to leave the word.
-public func spellRepairedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
-                                               decided: (target: L, out: String, ambiguous: Bool)?,
-                                               model: (String) -> TrigramModel?,
-                                               learned: (String) -> LearnedVerdict? = { _ in nil },
-                                               isWord: SpellCheck, guesses: SpellGuesses,
-                                               strokes: [KeyStroke?] = [])
-    -> (target: L, out: String, ambiguous: Bool, repaired: Bool)? {
-    let plain = decided.map { (target: $0.target, out: $0.out, ambiguous: $0.ambiguous, repaired: false) }
-    // Punctuation that is a letter on the other layout counts as one ("[kr," is "хлкб").
-    guard learned(learnedKey(w)) != .keep, w.count >= spellOverrideMinLetters,
-          w.first?.isUppercase == false, let lang = cur.languageCode, let m = model(lang), m.score(w) < autoGarbage,
-          spelledRight(w, cur.script, enabled: enabled, isWord) == false
-    else { return plain }
-    let targets = decided.map { [$0.target] } ?? enabled.filter { $0.script != cur.script }
-    for t in targets where t.script != cur.script {
-        let langs = scriptLanguages(t.script, enabled: enabled)
-        guard let out = decided?.out ?? convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter),
-              spelledRight(out, t.script, enabled: enabled, isWord) == false,
-              let fixed = repairedSpelling(out, langs: langs, isWord: isWord, guesses: guesses)
-        else { continue }
-        return (t, fixed, decided?.ambiguous ?? false, true)
-    }
-    return plain
 }
 
 /// Learning by revert: right after an auto-correction the user deletes it

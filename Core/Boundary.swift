@@ -10,7 +10,7 @@ public enum BoundaryAction<L> {
 }
 
 /// The decision a platform's auto decision chain returns (engine `autoDecision`).
-public typealias AutoDecision<L> = (target: L, out: String, ambiguous: Bool, repaired: Bool)
+public typealias AutoDecision<L> = (target: L, out: String, ambiguous: Bool)
 
 /// Auto mode's whole word-boundary step, shared by both apps: learning from the
 /// user's edits, the decision, the short-word chain, the switch-only case and the

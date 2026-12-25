@@ -24,8 +24,6 @@ private var autoSameScript = false
 private var autoSpell = false
 private var learned = LearnedWords()   // the user's verdicts, cached from the registry
 private var edits = EditLearning<WinLayout>()
-// Measured in the VM: a suggestion call takes 2-7 ms typically, 100+ ms at worst.
-private let guessBudgetMs: UInt64 = 50
 private var exceptions = AppExceptions(auto: [], hotkey: [])
 private var password = FieldCheck()   // is the focused control a password field (engine)
 private var run = AutoRun()     // the typed-word state machine, shared with macOS (engine)
@@ -365,16 +363,9 @@ private func evaluate(word: String, trail: String, boundary: Int32, shift: Bool,
 /// - Parameter verdict: the user's verdicts; the stored ones when nil.
 private func autoDecide(_ w: String, strokes: [KeyStroke?] = [], cur: WinLayout, enabled: [WinLayout],
                         verdict: ((String) -> LearnedVerdict?)? = nil)
-    -> (target: WinLayout, out: String, ambiguous: Bool, repaired: Bool)? {
-    // Suggestions run inside the keyboard hook, which Windows drops when it runs
-    // long: past the budget the remaining languages are skipped.
-    let deadline = GetTickCount64() + guessBudgetMs
-    let r = autoDecision(w, strokes: strokes, cur: cur, enabled: enabled, model: trigram, learned: verdict ?? learnedVerdict,
-                         sameScript: autoSameScript, spell: autoSpell ? (isWord, { word, lang in
-        GetTickCount64() < deadline ? spellGuesses(word, lang) : nil
-    }) : nil)
-    if let r, r.repaired { dwatch("typo: repaired len=\(r.out.count)") }
-    return r
+    -> (target: WinLayout, out: String, ambiguous: Bool)? {
+    autoDecision(w, strokes: strokes, cur: cur, enabled: enabled, model: trigram, learned: verdict ?? learnedVerdict,
+                 sameScript: autoSameScript, spell: autoSpell ? isWord : nil)
 }
 
 // MARK: - learned words (the user's verdicts; rules in the engine's LearnedWords)

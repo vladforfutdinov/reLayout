@@ -42,7 +42,7 @@ struct SampledLayout: AutoLayout {
 @main enum Calibrate {
     static let dir = "scripts/trigram/"
     static var models: [String: TrigramModel?] = [:]
-    static var spell: (isWord: SpellCheck, guesses: (String, String) -> [String]?)?
+    static var spell: SpellCheck?
     static let spellLanguages: [String: String] = {
         var m: [String: String] = [:]
         for id in NSSpellChecker.shared.availableLanguages {
@@ -74,12 +74,6 @@ struct SampledLayout: AutoLayout {
         guard spellWorking.contains(lang), let id = spellLanguages[lang] else { return nil }
         return NSSpellChecker.shared.checkSpelling(of: w, startingAt: 0, language: id, wrap: false,
                                                    inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
-    }
-
-    static func guesses(_ w: String, _ lang: String) -> [String]? {
-        guard spellWorking.contains(lang), let id = spellLanguages[lang] else { return [] }
-        return NSSpellChecker.shared.guesses(forWordRange: NSRange(location: 0, length: (w as NSString).length),
-                                             in: w, language: id, inSpellDocumentWithTag: 0) ?? []
     }
 
     static func rows(_ path: String, _ separator: Character) -> [[String]] {
@@ -149,7 +143,7 @@ struct SampledLayout: AutoLayout {
             return SampledLayout(f[0], k)
         }
         let args = CommandLine.arguments.dropFirst()
-        if args.contains("--spell") { warmUpSpell(layouts); spell = (isWord, guesses) }
+        if args.contains("--spell") { warmUpSpell(layouts); spell = isWord }
         let only = Set(args.filter { $0 != "--spell" })
         print("typed      right  wrong   left   false")
         for a in layouts {

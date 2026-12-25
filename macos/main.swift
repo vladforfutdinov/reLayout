@@ -2257,26 +2257,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
 
     // Cross-script trigram decision lives in the engine (Core/Auto.swift); this
     // only feeds it the cached models.
-    /// - Returns: the decision; `repaired` = a typo in the conversion was fixed too.
     /// - Parameter verdict: the user's verdicts; the stored ones when nil.
     func autoDecide(_ w: String, strokes: [KeyStroke?] = [], cur: Layout, enabled: [Layout],
                     verdict: ((String) -> LearnedVerdict?)? = nil)
-        -> (target: Layout, out: String, ambiguous: Bool, repaired: Bool)? {
-        let r = autoDecision(w, strokes: strokes, cur: cur, enabled: enabled, model: trigram, learned: verdict ?? learnedVerdict,
-                             sameScript: autoSameScript, spell: autoSpell ? (isWord, { self.spellGuesses($0, $1) }) : nil)
-        if r?.repaired == true { dbg("typo: \(w.debugDescription) -> \(r!.out.debugDescription)") }
-        return r
+        -> (target: Layout, out: String, ambiguous: Bool)? {
+        autoDecision(w, strokes: strokes, cur: cur, enabled: enabled, model: trigram, learned: verdict ?? learnedVerdict,
+                     sameScript: autoSameScript, spell: autoSpell ? isWord : nil)
     }
 
-    private func spellGuesses(_ w: String, _ lang: String) -> [String] {
-        guard let id = spellLanguages[lang], spellAnswering.contains(id) else { return [] }
-        let t = uptimeMs()
-        defer { spellTime.guesses += 1; spellTime.guessMs += uptimeMs() - t }
-        return NSSpellChecker.shared.guesses(forWordRange: NSRange(location: 0, length: (w as NSString).length),
-                                             in: w, language: id, inSpellDocumentWithTag: 0) ?? []
-    }
     // Trace only: spell calls of the current decision, reset per word.
-    private var spellTime = (checks: 0, checkMs: 0.0, guesses: 0, guessMs: 0.0)
+    private var spellTime = (checks: 0, checkMs: 0.0)
 
     // Layout language code -> the spell checker's identifier for it ("pt" -> "pt_BR"
     // when there is no bare "pt"); an exact match wins.
@@ -2302,7 +2292,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // finds no mistake in any text, and one still loading may do the same for a few seconds.
     private var spellAnswering: Set<String> = []
     /// Has the system load the dictionaries auto-correct will ask, off the main thread: else
-    /// the first word waits for them inside the key tap. Checks and guesses load separately.
+    /// the first word waits for them inside the key tap.
     /// A dictionary is asked only after it has refused its non-word.
     private func warmSpellChecker() {
         guard autoMode, autoSpell else { return }
@@ -2314,10 +2304,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
                                       inSpellDocumentWithTag: 0, wordCount: nil).location != NSNotFound
             }
             var silent = words.filter { !refuses($0.id, $0.word) }
-            for (id, word) in words {
-                _ = checker.guesses(forWordRange: NSRange(location: 0, length: (word as NSString).length),
-                                    in: word, language: id, inSpellDocumentWithTag: 0)
-            }
             let ms = uptimeMs() - t
             let answering = Set(words.map(\.id)).subtracting(silent.map(\.id))
             DispatchQueue.main.async {
@@ -2747,7 +2733,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         }
         let t0 = uptimeMs()
         var tExcluded = t0, tLearn = t0
-        spellTime = (0, 0, 0, 0)
+        spellTime = (0, 0)
         var words = learned
         let before = words
         let (action, lessons) = evaluateBoundary(
@@ -2761,9 +2747,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         if words != before { learned = words; refreshLearnedUI() }
         for lesson in lessons { dbg("learned by edit: \(lesson)") }
         if tLearn > t0 {
-            dbg(String(format: "timing: excluded=%.1f learn=%.1f decide=%.1f (spell check %d× %.1f, guesses %d× %.1f) ms",
-                       tExcluded - t0, tLearn - tExcluded, uptimeMs() - tLearn,
-                       spellTime.checks, spellTime.checkMs, spellTime.guesses, spellTime.guessMs))
+            dbg(String(format: "timing: excluded=%.1f learn=%.1f decide=%.1f (spell check %d× %.1f) ms",
+                       tExcluded - t0, tLearn - tExcluded, uptimeMs() - tLearn, spellTime.checks, spellTime.checkMs))
         }
         switch action {
         case .none:

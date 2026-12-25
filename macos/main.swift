@@ -2308,7 +2308,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             let answering = Set(words.map(\.id)).subtracting(silent.map(\.id))
             DispatchQueue.main.async {
                 self.spellAnswering.formUnion(answering)
-                dbg(String(format: "spell warm-up: %d languages, %.0f ms", words.count, ms))
+                dbg(String(format: "spell warm-up: %d languages, %.0f ms", words.count, ms)
+                    + " asked=" + words.map(\.id).joined(separator: ",") + " answering=" + answering.sorted().joined(separator: ","))
             }
             for _ in 0..<5 where !silent.isEmpty {
                 Thread.sleep(forTimeInterval: 2)

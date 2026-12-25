@@ -4,6 +4,15 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.6.0 — macOS: a dictionary the user adds is used
+
+- macOS has no way to install a system dictionary from a program, so there is no Dictionaries window there. What it has: Hunspell files (`ka.aff`, `ka.dic`) copied into `~/Library/Spelling` are served by a second system service, OpenSpell (vendor "Open", shown as "(Library)" in System Settings → Keyboard → Spelling), enabled without a tick from the user, and `NSSpellChecker` lists the language and checks words by its code.
+- Tried on a Mac with ABC, Ukrainian and Georgian QWERTY layouts and the MIT Georgian dictionary from `wooorm/dictionaries` (143 020 words): the dev build's warm-up asked en, uk, ru, ka and all four answered; "gamarjoba" and "madloba" typed on ABC became Georgian, a five-letter English word typed on the Georgian layout came back, with 3, 2 and 2 dictionary calls taking 44, 5.7 and 8.1 ms. No engine or app change was needed. The list of dictionaries is read once per run (`spellLanguages`), so one added later is used after a restart.
+- A trap on the way: a bare command-line script (`swift file.swift`, no `NSApplication`) sees only Apple's 44 dictionaries, never the Library one, and so reported "not available" until the same check ran inside an application run loop. `calibrate.swift --spell` runs that way too, so its figures are for Apple's dictionaries only.
+- The warm-up trace now names the dictionaries asked and the ones that answered.
+
+---
+
 ## After v1.6.0 — Windows: the dictionary's cost measured, a window that installs dictionaries
 
 - The cost of the dictionary on Windows, measured in the VM (Windows 11 build 26300, `calibrate.swift` with `relayout_spell_check` in place of `NSSpellChecker`, the app's own 40 ms limit, English and Ukrainian dictionaries installed): 235 753 calls, mean 0.055 ms, p99 0.13 ms, the slowest 3.1 ms, none without an answer; per typed word that asks, 1.98 calls and 0.11 ms on average, 3.1 ms at most; the first call after 10, 60 and 180 s of idling 2.2–3.7 ms. Half of the typed words ask at all (118 923 of 239 128). The quality of the rule could not be measured there: the ten comparison languages and Russian have no dictionary in the VM, and `Add-WindowsCapability` over SSH answers "Access is denied".

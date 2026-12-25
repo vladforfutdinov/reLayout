@@ -44,9 +44,9 @@ while IFS=$'\t' read -r code source script layout map ship; do
     printf '%s: ' "$code" >&2
     [ "$map" = - ] && map=
     if [ "$holdout" = --holdout ]; then
-        python3 gen.py "$list" --map "$map" --holdout "holdout/${code}_test.txt" > "models/$code.txt"
+        python3 gen.py "$list" --script "$script" --map "$map" --holdout "holdout/${code}_test.txt" > "models/$code.txt"
     elif [ "$ship" = yes ]; then
-        python3 gen.py "$list" --map "$map" > "models/$code.new" && mv "models/$code.new" "../../Resources/trigram/$code.txt"
+        python3 gen.py "$list" --script "$script" --map "$map" > "models/$code.new" && mv "models/$code.new" "../../Resources/trigram/$code.txt"
     else
         echo "not shipped" >&2
     fi

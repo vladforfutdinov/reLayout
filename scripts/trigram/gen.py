@@ -19,7 +19,7 @@ weigh more than the whole tail). A summary goes to stderr: the share of the
 list's tokens kept and the most frequent words, to catch a corpus in the wrong
 language or encoding.
 
-Usage: gen.py <freq_list.txt> [--min-count N] [--k 0.1] [--map şșţț] [--holdout FILE] > model.txt
+Usage: gen.py <freq_list.txt> [--min-count N] [--k 0.1] [--script GEORGIAN] [--map şșţț] [--holdout FILE] > model.txt
 """
 import sys, math, argparse, unicodedata
 from collections import defaultdict
@@ -35,6 +35,8 @@ def main():
     ap.add_argument("--min-count", type=int, default=2)
     ap.add_argument("--k", type=float, default=0.1)
     ap.add_argument("--top", type=int, default=200_000)
+    ap.add_argument("--script", help="keep a word only when it is all in this script (Unicode name prefix: GEORGIAN, "
+                    "GREEK ...) or all Latin")
     ap.add_argument("--map", default="", help="letter pairs, wrong then right: \"şșţț\" turns ş into ș and ţ into ț")
     ap.add_argument("--holdout", help="write calibrate.py's test words here; the rare ones are left out of the model")
     a = ap.parse_args()
@@ -65,6 +67,8 @@ def main():
             continue
         w = word.lower().translate(fix)
         if not w or any(not is_alpha(c) for c in w):
+            continue
+        if a.script and not any(all(unicodedata.name(c, "").startswith(s) for c in w) for s in (a.script, "LATIN")):
             continue
         n += 1
         if n > a.top:

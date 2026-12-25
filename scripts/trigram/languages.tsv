@@ -3,8 +3,9 @@
 #   source language or the Windows locale), the model's file name.
 # source: fw:<code> is FrequencyWords 2018 (OpenSubtitles), opus:<corpus>/<version>:<code>
 #   an OPUS frequency list.
-# script: the script of the layout, for calibrate.py. Words of other scripts stay in the
-#   model: a word that changes script at a hyphen ("google-ის") is scored by it whole.
+# script: the script of the layout (a Unicode name prefix). A word stays in the model when it
+#   is all in this script or all Latin: Latin words turn up in any text, and a word that
+#   changes script at a hyphen ("google-ის") is scored by the model whole.
 # layout: the macOS layout calibrate.py types the words on (com.apple.keylayout.<layout>).
 # map: letter pairs gen.py replaces, wrong then right (- for none): OpenSubtitles Romanian
 #   has the cedilla letters of old encodings where the layouts type the comma ones, the

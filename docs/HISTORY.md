@@ -4,6 +4,14 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.6.0 — the dictionary work checked end to end and merged
+
+- End-to-end passes from `960a34f`. macOS VM: plain, Thai, Spanish, French and Hebrew all passed. Windows VM: `-Spell`, `-Thai` and `-Spanish` passed; plain and `-French` each failed two scenarios while the macOS VM ran its passes next to them ("keys typed during a fix land in the new layout", "enter: word above the new line is fixed"; "é on the 2 key is fixed" and its undo) and passed when repeated alone. Whether the two French scenarios depend on timing was not established.
+- `win-shots.sh` took the Settings, Per-app features, Learned and Dictionaries windows in both themes; the owner looks at them, the session could not read `dist/`.
+- `wide-trigrams` merged into the local `main` (`77527c2`). Not exercised live: the dictionaries window's declined-UAC, failure and restart outcomes; the quality of the ten comparison languages on Windows (their dictionaries are not installed in the VM); the ja, ko, th and zh strings are unread by a speaker.
+
+---
+
 ## After v1.6.0 — Windows: the Russian dictionary measured, the dictionaries window reviewed again
 
 - With the Russian dictionary installed in the VM through the new window (English, Russian and Ukrainian answering, the ten comparison languages still without one), `calibrate.swift` with `relayout_spell_check`: "ru on en" 97.9 right / 0.0 wrong / 2.1 left / 0.00 false against 97.7 / 0.0 / 2.3 / 0.02 for the trigrams alone, "en on ru" 98.7 / 0.0 / 1.3 / 0.00 against 98.3 / 0.0 / 1.7 / 0.00. What the dictionary adds are short real words the trigrams leave ("куда", "туда", "суд", "рука"; "where", "city", "duty"). The directions between Russian and the ten languages move by 0.1 at most, as only the Russian side has a dictionary.
@@ -70,6 +78,13 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 - Now as on Windows: one modifier by its side, a chord of several by kind (`tapKeys`). A synthetic event with a modifier but no side bit counts as the left key. Hotkeys recorded with the right key keep working with it; the default, left Shift ×2, no longer fires on the right Shift.
 - Left and right of one modifier are two hotkeys now, so the retype and the toggle hotkey may use them both.
 - Checks: `run-tests.sh` 61 on arm64 and x86_64, red on the old code for the side tests; e2e plain 50/50 on macOS 27.3.
+
+## v1.6.0 — released; landing page and docs brought up to date
+
+- Released 2026-12-20 (`6e6eb44`, tag `v1.6.0`) after a trial `build.yml` run without publishing: the first universal release with the trimmed Sparkle. The tag build passed on all jobs; the downloaded zip has both archs, minos 12.0, passes `spctl` as notarized Developer ID; cask `depends_on macos: :monterey`; the appcast item says min 12.0 with no hardware mark, so 1.6.0 also reaches macOS 13–15, where 1.5.0 did not open. Sizes: dmg 2.47 MB, zip 2.31 MB, Windows portable 3.55–3.67 MB.
+- Landing page (`gh-pages` `2751ff7`…`91b0b83`): macOS 12+ and Intel, 2.5 MB, accents and the French digit row, Greek and Thai, the Secure Input hint, System Preferences on macOS 12. The hero demo grew from 3 to 7 scenes (UK→ES `рфишефсшєщт` → habitación, UK→FR `2сщду` → école, EN→EL, EN→TH), split by grapheme so a Thai tone mark stays on its letter, and the layout pairs became a strip that slides one pair per scene and jumps back unseen from a copy of the first.
+- README: the demo GIF removed (owner: it showed one case and looked poor); the recording tools stay. A doc audit against the code (`871b2d0`) fixed ARCHITECTURE names that no longer exist (`TapCycle`, `tapPolluted`, `autoHeld`, `caretWord`), RELEASING's secret name (`SPARKLE_ED_PRIVATE_KEY_NEXT`; the old name made a fork's release fail), an ADR still at 1.3.x, SignPath in BACKLOG.
+- Found on the way: Sparkle shows the newest item's notes only, so skipped versions' notes are never shown; its docs offer only `fullReleaseNotesLink`.
 
 ## After v1.5.0 — one macOS build for Intel and Apple silicon, from macOS 12
 

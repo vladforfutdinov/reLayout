@@ -23,6 +23,7 @@ private let idChkAutoSimilar: Int = 115
 private let idChkAutoSpell:  Int = 116
 private let idSpellInfo:     Int = 119
 private let idBtnLearnedView: Int = 117
+private let idBtnDictionaries: Int = 125
 // Secondary (gray) text: the caption column and the footer.
 private let idCapLanguage:   Int = 120
 private let idCapHotkey:     Int = 121
@@ -356,6 +357,12 @@ private func buildControls(_ hwnd: HWND?) {
                                 margin + 20 + spellW + 2, y + 3, 20, 16, hwnd, idSpellInfo)
     setFont(spellInfo, glyphFont)
     addTooltip(&tooltip, hwnd, spellInfo, L("settings.autoCorrectSpell.tip"), overWindow: true)
+    // Flush right on the option's row; under it when the title leaves no room.
+    let dictTitle = L("settings.dict.button"), dictW = textWidth(dictTitle, hwnd) + 24
+    if margin + 20 + spellW + 22 + 8 + dictW > clientWidth - margin { y += 28 }
+    let dictionaries = makeControl("BUTTON", dictTitle, Int32(WS_TABSTOP),
+                                   clientWidth - margin - dictW, y - 3, dictW, 26, hwnd, idBtnDictionaries)
+    EnableWindow(dictionaries, spellPossible && loadAutoMode() && loadAutoSpell())
     y += 30
     // The count takes the View button's id + labelOffset, so it grays with the button.
     makeControl("STATIC", L("settings.learned", "\(learnedCount())"), 0,
@@ -509,6 +516,8 @@ private func settingsWndProc(_ hwnd: HWND?, _ msg: UINT, _ wParam: WPARAM, _ lPa
         case idChkAutoSpell:
             saveAutoSpell(isChecked(hwnd, idChkAutoSpell))
             reloadAutoMode()
+            EnableWindow(GetDlgItem(hwnd, Int32(idBtnDictionaries)), isChecked(hwnd, idChkAutoSpell))
+        case idBtnDictionaries: openDictionaries(owner: hwnd)
         case idBtnLearnedView: openLearned(owner: hwnd)
         case idBtnExceptions: openExceptions(owner: hwnd)
         case idBtnReset:
@@ -557,7 +566,9 @@ func refreshSettingsAuto() {
     check(GetDlgItem(hwnd, Int32(idChkAuto)), on)
     enableCheck(hwnd, idChkAutoEnter, on)
     enableCheck(hwnd, idChkAutoSimilar, on && similarAvailable())
-    enableCheck(hwnd, idChkAutoSpell, on && spellAvailable())
+    let spell = on && spellAvailable()
+    enableCheck(hwnd, idChkAutoSpell, spell)
+    EnableWindow(GetDlgItem(hwnd, Int32(idBtnDictionaries)), spell && isChecked(hwnd, idChkAutoSpell))
 }
 
 /// Syncs the open Settings window's learned-words count and View button, and the

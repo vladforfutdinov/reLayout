@@ -1,5 +1,5 @@
 #!/bin/bash
-# Screenshots of the Windows port's Settings, Exceptions and Learned windows (light
+# Screenshots of the Windows port's Settings, Exceptions, Learned and System dictionaries windows (light
 # and dark theme) from HEAD, built in the Windows test VM (ssh alias, default win-vm).
 # Usage: scripts/win-shots.sh [label]  -> dist/win-shots/<label>/{light,dark}/*.png
 # RELAYOUT_SHOTS_DEBUG=1: a -DebugLog build, its log saved next to the shots as debug.log.

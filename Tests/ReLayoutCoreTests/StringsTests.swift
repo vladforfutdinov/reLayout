@@ -46,6 +46,10 @@ final class StringsTests: XCTestCase {
                                                 encoding: .utf8))
             let missing = Set(english.keys).subtracting(table.keys)
             XCTAssertTrue(missing.isEmpty, "\(lang) lacks \(missing.sorted())")
+            // `L(_:_:)` fills "%@": a table without it drops the value.
+            func holes(_ s: String) -> Int { s.components(separatedBy: "%@").count - 1 }
+            let uneven = english.filter { table[$0.key].map(holes) ?? holes($0.value) != holes($0.value) }.keys.sorted()
+            XCTAssertTrue(uneven.isEmpty, "\(lang) has other \"%@\" counts in \(uneven)")
         }
     }
 

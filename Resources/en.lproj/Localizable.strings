@@ -26,10 +26,21 @@
 "settings.autoCorrect" = "Auto-correct wrong layout";
 "settings.autoCorrectEnter" = "Fix on Enter (new line only)";
 "settings.autoCorrectSimilar" = "Between similar layouts (experimental)";
-"settings.autoCorrectSimilar.tip" = "Converts a word typed on a layout of one language that reads as another language of the same script, e.g. German typed on the English layout (“yeit” → “zeit”), and the other way round. The two languages are told apart only by their distinctive letters, so words common to both are left alone and some wrong ones slip through. Pairs such as en ↔ de or uk ↔ ru. Available only when two layouts of one script and different languages are enabled, e.g. English and German.";
-"settings.autoCorrectSpell" = "Check with the system dictionary (experimental)";
-"settings.autoCorrectSpell.tip" = "Asks the system spelling dictionary before converting: a real word is left alone even when it looks odd, and a word the dictionary knows only in the other layout is converted. Also fixes one typo in a word typed in the wrong layout (“рудддщ” → “hello”) when the dictionary leaves a single candidate. Available only when the system has a spelling dictionary for the language of an enabled layout.";
-"settings.autoCorrectUnavailable" = "Auto-correct needs keyboard layouts of different scripts, e.g. English and any Cyrillic one. Layouts of one script (%@) can't be told apart reliably — use the hotkey.";
+"settings.autoCorrectSimilar.tip" = "Fixes a word typed on another layout of the same script, e.g. German on the English layout (“yeit” → “zeit”). Less reliable: words both languages share are left alone. Needs two layouts of one script and different languages.";
+"settings.autoCorrectSpell" = "Use system dictionaries";
+"settings.autoCorrectSpell.tip" = "Asks the system dictionary too: a real word is never converted, and a word it knows only in the other layout is. Needs a dictionary for a layout’s language.";
+"settings.dict.button" = "Dictionaries…";
+"settings.dict.title" = "System dictionaries";
+"settings.dict.hint" = "Windows dictionaries the option uses. Installing needs the internet and administrator rights.";
+"settings.dict.installed" = "Installed";
+"settings.dict.missing" = "Not installed";
+"settings.dict.none" = "Windows has no dictionary";
+"settings.dict.installing" = "Installing…";
+"settings.dict.install" = "Install";
+"settings.dict.cancelled" = "Cancelled.";
+"settings.dict.failed" = "Not installed (error %@).";
+"settings.dict.restart" = "Installed. Restart Windows if it still shows as missing.";
+"settings.autoCorrectUnavailable" = "Needs layouts of different scripts, e.g. English and a Cyrillic one. Layouts of one script (%@) can’t be told apart reliably: use the hotkey.";
 
 // per-app features (stored as exception lists)
 "settings.credits" = "Credits";
@@ -39,7 +50,7 @@
 "settings.exc.choose" = "Choose…";
 "settings.exc.remove" = "Remove";
 "settings.exc.done" = "Done";
-"settings.exc.info" = "Terminals, code editors, virtual machines and remote desktops are listed from the start with both off: there you type commands or code, or another system with its own layout takes the keys. Tick what should work, or remove the app from the list. Figma is listed too: its canvas reads typed text as tool shortcuts.";
+"settings.exc.info" = "Terminals, code editors, virtual machines, remote desktops and Figma start with both off. Tick what should work, or remove the app.";
 "settings.exc.auto" = "Auto-correct";
 "settings.exc.auto.tip" = "Auto-correct works in this app.";
 "settings.exc.hotkey" = "Hotkey";
@@ -51,7 +62,7 @@
 "settings.learned.reset" = "Reset";
 "settings.learned.cancel" = "Cancel";
 "settings.learned.title" = "Learned words";
-"settings.learned.hint" = "Words you corrected with the hotkey after auto-correct had left them, and auto-corrections you undid. A word becomes a candidate on the first correction and is confirmed on the third; a checked box is a verdict auto-correct follows, an empty one a candidate. Tick, untick, add (+) or remove (−) as you like; an empty “Becomes” keeps the word as typed.";
+"settings.learned.hint" = "Words you fixed with the hotkey and auto-corrections you undid. Checked: auto-correct follows it. Unchecked: a candidate, confirmed on the third fix. An empty “Becomes” keeps the word as typed.";
 "settings.learned.keep" = "keep as typed";
 "settings.learned.confirm" = "Forget all %@ learned words?";
 "settings.learned.confirmInfo" = "Auto-correct goes back to its own judgement for them. This cannot be undone.";

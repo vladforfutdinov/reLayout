@@ -5,7 +5,7 @@
 # Works from an SSH session: both programs start as interactive scheduled tasks.
 # Hands off the VM's keyboard and mouse while it runs.
 # -Trace: also turn on the dev build's key log; print what the app did, and the log on failure.
-# -Spell: run with the spell-check option on, plus the scenarios only it decides.
+# -Spell: run with the spell-check option on, plus the scenario only it decides (needs a Russian or Ukrainian dictionary).
 # -Thai: the Thai pass instead (en-US + Thai Kedmanee alone for its duration).
 # -Spanish: the dead-key pass instead (Spanish + Russian alone for its duration).
 # -French: the digit-row pass instead (French + Russian, then with en-US).

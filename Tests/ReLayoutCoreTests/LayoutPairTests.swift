@@ -48,7 +48,8 @@ final class LayoutPairTests: XCTestCase {
     let kazakh = Table("[\"әіңғ,.үұқөһ | йцукенгшщзхъё | фывапролджэ | ячсмитьбю/")
     let serbianLatin = Table("<1234567890/+ | qwertyuiopšđž | asdfghjklčć | zxcvbnm,.-")
     let serbian = Table("<1234567890’+ | љњертзуиопшђж | асдфгхјклчћ | ѕџцвбнм,.-")
-    let georgian = Table("„1234567890-= | ქწერტყუიოპ[]\\ | ასდფგჰჯკლ;' | ზხცვბნმ,./")
+    let georgian = Table("„1234567890-= | ქწერტყუიოპ[]\\ | ასდფგჰჯკლ;' | ზხცვბნმ,./",
+                         shift: "“!@#$%^&*()_+ | ·ჭ·ღთ···`~{}| | ·შ····ჟ··:\" | ძ·ჩ····<>?")
     let greek = Table("`1234567890-= | ;ςερτυθιοπ[]\\ | ασδφγηξκλ΄' | ζχψωβνμ,./")
     let hebrew = Table(";1234567890-= | /׳קראטוןםפ][ֿ | שדגכעיחלךף, | זסבהנמצתץ.")
     let thai = Table("_ๅ/-ภถุึคตจขช | ๆไำพะัีรนยบลฃ | ฟหกดเ้่าสวง | ผปแอิืทมใฝ",
@@ -376,7 +377,7 @@ final class LayoutPairTests: XCTestCase {
             }
             _ = evaluateBoundary(word: w, trail: "", cur: russianPC, enabled: [russianPC, french], run: &run, edits: &edits,
                                  learned: &learned, chainTarget: &chain, excluded: { false }) { w, keys, _ in
-                fixed ? (french, transliterate(w, from: russianPC, to: french, strokes: keys), false, false) : nil }
+                fixed ? (french, transliterate(w, from: russianPC, to: french, strokes: keys), false) : nil }
             return run.previous != nil
         }
         XCTAssertTrue(word("ифтыщку", fixed: true))
@@ -387,6 +388,37 @@ final class LayoutPairTests: XCTestCase {
         }
     }
 
+    func testSpellJudgesCapitalsTypedOnTheWrongLayout() {
+        var ru = russianPC, en = abc
+        ru.languageCode = "ru"; en.languageCode = "en"
+        func typed(_ w: String, _ words: Set<String>) -> String? {
+            spellCheckedTarget(w, cur: en, enabled: [ru, en], decided: nil, model: { _ in nil },
+                               isWord: { w, _ in words.contains(w) })?.out
+        }
+        XCTAssertEqual(typed("Vjcrdf", ["Москва"]), "Москва")
+        XCTAssertEqual(typed("vjcrdf", ["Москва"]), "москва")
+        XCTAssertNil(typed("Vjcrdf", ["Москва", "Vjcrdf"]))
+        // A capital inside the word is not folded: "мОсква" is no word.
+        XCTAssertNil(typed("vJcrdf", ["москва", "Москва"]))
+        // All capitals: an abbreviation, left alone.
+        XCTAssertNil(typed("VJCRDF", ["МОСКВА", "Москва"]))
+    }
+
+    func testSpellTriesTheNextLayoutWhenTheTrigramsRejectOne() {
+        var ru = russianPC, en = abc, fr = french
+        ru.languageCode = "ru"; en.languageCode = "en"; fr.languageCode = "fr"
+        func knowing(_ w: String) -> TrigramModel {
+            let chars = Array("^^" + w + "$")
+            return TrigramModel(text: (["floor -5.0"] + (2..<chars.count).map { "\(String(chars[($0 - 2)...$0])) -1.0" }).joined(separator: "\n"))!
+        }
+        // The same keys are "aqw" on ABC, junk to the models, and "qaz" on AZERTY.
+        let models = ["ru": knowing("фйц"), "en": knowing("hello"), "fr": knowing("qaz")]
+        let r = spellCheckedTarget("фйц", cur: ru, enabled: [ru, en, fr], decided: nil, model: { models[$0] },
+                                   isWord: { w, _ in ["aqw", "qaz"].contains(w) })
+        XCTAssertEqual(r?.out, "qaz")
+        XCTAssertEqual(r?.target.languageCode, "fr")
+    }
+
     // With English enabled too, its words next to a number are not French ones.
     func testANumberNextToAnEnglishWordStaysANumber() throws {
         let models = try ["ru", "en", "fr"].reduce(into: [String: TrigramModel]()) { m, lang in
@@ -395,16 +427,13 @@ final class LayoutPairTests: XCTestCase {
         }
         var ru = russianPC, en = abc, fr = french
         ru.languageCode = "ru"; en.languageCode = "en"; fr.languageCode = "fr"
-        typealias Spell = (isWord: SpellCheck, guesses: (String, String) -> [String]?)
-        func decided(_ w: String, _ verdicts: [String: LearnedVerdict] = [:], _ spell: Spell? = nil) -> String? {
+        func decided(_ w: String, _ verdicts: [String: LearnedVerdict] = [:], _ spell: SpellCheck? = nil) -> String? {
             autoDecision(w, cur: ru, enabled: [ru, en, fr], model: { models[$0] }, learned: { verdicts[$0] }, sameScript: false, spell: spell)?.out
         }
         XCTAssertNil(decided("200шеуьы", ["200шеуьы": .keep]))   // undone once
         XCTAssertNil(decided("сщ2"))                             // co2
-        let spell: Spell = (isWord: { w, _ in w == "tests" }, guesses: { _, _ in ["tests"] })
-        XCTAssertNotEqual(decided("2еуыеы", [:], spell), "tests")
-        // The repair's own edit, a doubled letter dropped, must not drop a digit either.
-        XCTAssertNotEqual(decided("22дшеу", [:], (isWord: { w, _ in w == "élite" }, guesses: { _, _ in [] })), "élite")
+        XCTAssertEqual(decided("2еуыеы", [:], { w, _ in w == "tests" }), "étests")
+        XCTAssertEqual(decided("22дшеу", [:], { w, _ in w == "élite" }), "22lite")
         XCTAssertEqual(decided("сд2", ["сд": .convert]), "clé")  // taught by the user
         XCTAssertEqual(decided("200шеуьы"), "200items")
         XCTAssertNil(decided("еуые2"))          // test2, not testé
@@ -413,6 +442,38 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertEqual(decided("2сщду"), "école")
         XCTAssertEqual(decided("в2о0"), "déjà")
         XCTAssertEqual(decided("шеуьы"), "items")
+    }
+
+    // Greek and Georgian keys follow QWERTY by sound and Hebrew words are short, so a word can
+    // read as one in both scripts: these scripts take a wider margin (`autoScriptMargins`).
+    // Georgian has 33 letters on 26 keys: seven are on Shift, so its Latin reading has capitals
+    // inside, and a Georgian letter typed for a capital stays as it is (its capital is Mtavruli).
+    func testScriptsWithAWiderMargin() throws {
+        let models = try ["en", "ka", "he", "el"].reduce(into: [String: TrigramModel]()) { m, lang in
+            let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Resources/trigram/\(lang).txt")
+            m[lang] = TrigramModel(text: try String(contentsOf: file, encoding: .utf8))
+        }
+        var en = abc, ka = georgian, he = hebrew, el = greek
+        en.languageCode = "en"; ka.languageCode = "ka"; he.languageCode = "he"; el.languageCode = "el"
+        func decided(_ w: String, on cur: Table, with other: Table) -> String? {
+            decideAutoTarget(w, cur: cur, enabled: [cur, other], model: { models[$0] },
+                             strokes: w.map { cur.charToStroke[String($0)] })?.out
+        }
+        XCTAssertEqual(decided("saqarTvelo", on: en, with: ka), "საქართველო")
+        XCTAssertEqual(decided("SeiZleba", on: en, with: ka), "შეიძლება")
+        XCTAssertEqual(decided("ტჰროუგჰ", on: ka, with: en), "through")
+        XCTAssertNil(decided("america", on: en, with: ka))
+        XCTAssertNil(decided("ონლაინ", on: ka, with: en))
+
+        XCTAssertEqual(decided("akuo", on: en, with: he), "שלום")
+        XCTAssertEqual(decided("יקךךם", on: he, with: en), "hello")
+        XCTAssertNil(decided("yuck", on: en, with: he))
+        XCTAssertNil(decided("יקרא", on: he, with: en))
+
+        XCTAssertEqual(decided("uelv", on: en, with: el), "θελω")
+        XCTAssertEqual(decided("τηροθγη", on: el, with: en), "through")
+        XCTAssertNil(decided("santa", on: en, with: el))
+        XCTAssertNil(decided("στριτ", on: el, with: en))
     }
 
     // The Windows numpad is in no layout's table: its "." is not the key of ю, its 2 not é.

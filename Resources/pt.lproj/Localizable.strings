@@ -26,10 +26,21 @@
 "settings.autoCorrect" = "Corrigir layout automaticamente";
 "settings.autoCorrectEnter" = "Corrigir com Enter (só nova linha)";
 "settings.autoCorrectSimilar" = "Entre disposições parecidas (experimental)";
-"settings.autoCorrectSimilar.tip" = "Converte uma palavra escrita na disposição de uma língua que se lê como outra língua do mesmo alfabeto, p. ex. alemão escrito na disposição inglesa («yeit» → «zeit»), e vice-versa. As duas línguas só se distinguem pelas letras próprias: palavras comuns a ambas ficam como estão e alguns erros escapam. Pares como en ↔ de ou uk ↔ ru. Só disponível com duas disposições do mesmo alfabeto e de línguas diferentes ativadas, p. ex. inglês e alemão.";
-"settings.autoCorrectSpell" = "Verificar com o dicionário do sistema (experimental)";
-"settings.autoCorrectSpell.tip" = "Consulta o dicionário ortográfico do sistema antes de converter: uma palavra real não é alterada mesmo que pareça estranha, e uma palavra que o dicionário só conhece no outro layout é convertida. Também corrige um erro de digitação numa palavra digitada no layout errado (“рудддщ” → “hello”) quando o dicionário deixa um único candidato. Disponível apenas se o sistema tiver um dicionário ortográfico para o idioma de um layout ativado.";
-"settings.autoCorrectUnavailable" = "A correção automática precisa de layouts de alfabetos diferentes, por ex. inglês e qualquer cirílico. Layouts do mesmo alfabeto (%@) não se distinguem com fiabilidade — use o atalho.";
+"settings.autoCorrectSimilar.tip" = "Corrige uma palavra digitada em outra disposição da mesma escrita, p. ex. alemão na disposição inglesa (“yeit” → “zeit”). Menos confiável: palavras comuns aos dois idiomas não são alteradas. Precisa de duas disposições de uma escrita e de idiomas diferentes.";
+"settings.autoCorrectSpell" = "Usar os dicionários do sistema";
+"settings.autoCorrectSpell.tip" = "Consulta também o dicionário do sistema: uma palavra real nunca é convertida, e uma que ele só conhece na outra disposição é. Precisa de um dicionário para o idioma de uma disposição.";
+"settings.dict.button" = "Dicionários…";
+"settings.dict.title" = "Dicionários do sistema";
+"settings.dict.hint" = "Dicionários do Windows usados pela opção. A instalação precisa de internet e de direitos de administrador.";
+"settings.dict.installed" = "Instalado";
+"settings.dict.missing" = "Não instalado";
+"settings.dict.none" = "O Windows não tem dicionário";
+"settings.dict.installing" = "Instalando…";
+"settings.dict.install" = "Instalar";
+"settings.dict.cancelled" = "Cancelado.";
+"settings.dict.failed" = "Não instalado (erro %@).";
+"settings.dict.restart" = "Instalado. Reinicie o Windows se ainda aparecer como ausente.";
+"settings.autoCorrectUnavailable" = "Precisa de disposições de escritas diferentes, p. ex. inglesa e uma cirílica. Disposições de uma mesma escrita (%@) não se distinguem com segurança: use o atalho.";
 
 // per-app features (stored as exception lists)
 "settings.credits" = "Agradecimentos";
@@ -39,7 +50,7 @@
 "settings.exc.choose" = "Escolher…";
 "settings.exc.remove" = "Remover";
 "settings.exc.done" = "Concluído";
-"settings.exc.info" = "Terminais, editores de código, máquinas virtuais e áreas de trabalho remotas estão na lista desde o início, com tudo desligado: ali se digitam comandos ou código, ou as teclas vão para outro sistema com seu próprio layout. Marque o que deve funcionar ou remova o app da lista. O Figma também está: sua tela lê o texto digitado como atalhos de ferramentas.";
+"settings.exc.info" = "Terminais, editores de código, máquinas virtuais, áreas de trabalho remotas e o Figma estão na lista desde o início, com as duas funções desligadas. Marque o que deve funcionar ou remova o app.";
 "settings.exc.auto" = "Correção automática";
 "settings.exc.auto.tip" = "A correção automática funciona neste app.";
 "settings.exc.hotkey" = "Atalho";
@@ -51,7 +62,7 @@
 "settings.learned.reset" = "Repor";
 "settings.learned.cancel" = "Cancelar";
 "settings.learned.title" = "Palavras aprendidas";
-"settings.learned.hint" = "Palavras que corrigiu com o atalho depois de a correção automática as ter deixado, e correções automáticas que anulou. Na primeira correção a palavra é candidata, na terceira fica confirmada; uma caixa marcada é uma decisão que a correção automática segue, uma vazia, uma candidata. Marque, desmarque, adicione (+) ou remova (−); um «Torna-se» vazio mantém a palavra como escrita.";
+"settings.learned.hint" = "Palavras que você corrigiu com o atalho e autocorreções que desfez. Marcada: a autocorreção segue. Desmarcada: candidata, confirmada na terceira correção. Um “Torna-se” vazio mantém a palavra como digitada.";
 "settings.learned.keep" = "manter como escrito";
 "settings.learned.confirm" = "Esquecer todas as %@ palavras aprendidas?";
 "settings.learned.confirmInfo" = "A correção automática voltará ao seu próprio critério para elas. Esta ação não pode ser anulada.";

@@ -433,64 +433,109 @@ final class EngineTests: XCTestCase {
 
     func testSpellConvertsJunkWhoseConversionIsAWord() {
         let (latin, uk) = makeLayouts()
-        let models = ["en": model(knowing: ["hello"]), "uk": model(knowing: ["їжа"])]
+        let models = ["en": model(knowing: ["hello"]), "uk": model(knowing: ["привет"])]
         let r = spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
                                    model: { models[$0] }, isWord: speller(["привет"]))
         XCTAssertEqual(r?.out, "привет")
         XCTAssertEqual(r?.target.script, .cyrillic)
+        XCTAssertEqual(r?.ambiguous, false)
+        XCTAssertEqual(spellCheckedTarget("ghb", cur: latin, enabled: [latin, uk], decided: nil,
+                                          model: { models[$0] }, isWord: speller(["при"]))?.out, "при")
         // Typed word is in a dictionary of its script, too short, or learned keep: left alone.
         XCTAssertNil(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
                                         model: { models[$0] }, isWord: speller(["привет", "ghbdtn"])))
-        XCTAssertNil(spellCheckedTarget("ghb", cur: latin, enabled: [latin, uk], decided: nil,
-                                        model: { models[$0] }, isWord: speller(["при"])))
+        XCTAssertNil(spellCheckedTarget("gh", cur: latin, enabled: [latin, uk], decided: nil,
+                                        model: { models[$0] }, isWord: speller(["пр"])))
         XCTAssertNil(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
                                         model: { models[$0] }, learned: { _ in .keep }, isWord: speller(["привет"])))
+        // Punctuation on either side: no vote ("," is "б" on the Cyrillic layout).
+        XCTAssertNil(spellCheckedTarget("ghb,", cur: latin, enabled: [latin, uk], decided: nil,
+                                        model: { _ in nil }, isWord: speller(["приб"])))
+        XCTAssertNil(spellCheckedTarget("приб", cur: uk, enabled: [latin, uk], decided: nil,
+                                        model: { _ in nil }, isWord: speller(["ghb,"])))
+        // A layout of unknown language: no dictionary can call its word misspelled.
+        var unknown = latin
+        unknown.languageCode = nil
+        XCTAssertNil(spellCheckedTarget("ghbdtn", cur: unknown, enabled: [unknown, uk], decided: nil,
+                                        model: { models[$0] }, isWord: speller(["привет"])))
     }
 
-    func testIsOneEdit() {
-        XCTAssertTrue(isOneEdit("провет", "привет"))      // substitution
-        XCTAssertTrue(isOneEdit("приввет", "привет"))     // insertion
-        XCTAssertTrue(isOneEdit("првет", "привет"))       // deletion
-        XCTAssertTrue(isOneEdit("пирвет", "привет"))      // adjacent swap
-        XCTAssertFalse(isOneEdit("привет", "привет"))
-        XCTAssertFalse(isOneEdit("пврие", "привет"))
-        XCTAssertFalse(isOneEdit("ирпвет", "привет"))     // swap, not adjacent
-    }
-
-    func testSpellRepairsATypoInAWrongLayoutWord() {
+    func testTrigramsVetoADictionaryConversionThatReadsWorse() {
         let (latin, uk) = makeLayouts()
-        let models = ["en": model(knowing: ["hello"]), "uk": model(knowing: ["їжа"])]
-        let check = speller(["привет"])
-        let none: SpellGuesses = { _, _ in [] }
-        // Doubled letter, trigrams left it alone: converted and repaired.
-        let r = spellRepairedTarget("ghbddtn", cur: latin, enabled: [latin, uk], decided: nil,
-                                    model: { models[$0] }, isWord: check, guesses: none)
-        XCTAssertEqual(r?.out, "привет")
-        XCTAssertEqual(r?.repaired, true)
-        // Swapped letters inside a conversion the trigrams already made.
-        let d = (target: uk, out: "пирвет", ambiguous: false)
-        XCTAssertEqual(spellRepairedTarget("gbhdtn", cur: latin, enabled: [latin, uk], decided: d,
-                                           model: { models[$0] }, isWord: check, guesses: none)?.out, "привет")
-        // A wrong letter only the system's guesses find.
-        let guesses: SpellGuesses = { w, _ in w == "прщвет" ? ["привет", "Прщ"] : [] }
-        XCTAssertEqual(spellRepairedTarget("ghodtn", cur: latin, enabled: [latin, uk], decided: nil,
-                                           model: { models[$0] }, isWord: check, guesses: guesses)?.out, "привет")
-        // Two candidates: no repair, the plain decision stands (here: convert as typed).
-        let two: SpellGuesses = { _, _ in ["привет", "пролет"] }
-        let p = spellRepairedTarget("ghjdtn", cur: latin, enabled: [latin, uk],
-                                    decided: (target: uk, out: "провет", ambiguous: false),
-                                    model: { models[$0] }, isWord: speller(["привет", "пролет"]), guesses: two)
-        XCTAssertEqual(p?.out, "провет")
-        XCTAssertEqual(p?.repaired, false)
-        // A typo on a punctuation key that is a letter there: "ghbd,tn" is "привбет".
-        XCTAssertEqual(spellRepairedTarget("ghbd,tn", cur: latin, enabled: [latin, uk], decided: nil,
-                                           model: { models[$0] }, isWord: check,
-                                           guesses: { w, _ in w == "привбет" ? ["привет"] : [] })?.out, "привет")
-        // Capitalized or a real word of its own language: untouched.
-        XCTAssertNil(spellRepairedTarget("Ghbddtn", cur: latin, enabled: [latin, uk], decided: nil,
-                                         model: { models[$0] }, isWord: check, guesses: none))
-        XCTAssertNil(spellRepairedTarget("ghbddtn", cur: latin, enabled: [latin, uk], decided: nil,
-                                         model: { models[$0] }, isWord: speller(["привет", "ghbddtn"]), guesses: none))
+        // "ghbdtn" reads well in en, "привет" only passably in uk: the trigrams are against.
+        let against = ["en": model(knowing: ["ghbdtn"]), "uk": model(knowing: ["привем"])]
+        XCTAssertNil(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
+                                        model: { against[$0] }, isWord: speller(["привет"])))
+        let passable = ["en": model(knowing: ["hello"]), "uk": model(knowing: ["привем"])]
+        XCTAssertEqual(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
+                                          model: { passable[$0] }, isWord: speller(["привет"]))?.out, "привет")
+        // The other way round they are not.
+        let with = ["en": model(knowing: ["hello"]), "uk": model(knowing: ["привет"])]
+        XCTAssertEqual(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
+                                          model: { with[$0] }, isWord: speller(["привет"]))?.out, "привет")
+        // The best model of the typed word's script speaks: Russian reads "привет" on a Ukrainian layout.
+        let common = ["en": model(knowing: ["ghbdtm"]), "uk": model(knowing: ["їжа"]), "ru": model(knowing: ["привет"])]
+        XCTAssertNil(spellCheckedTarget("привет", cur: uk, enabled: [latin, uk], decided: nil,
+                                        model: { common[$0] }, isWord: speller(["ghbdtn"])))
+        // Junk to both sides alike (a name): no objection.
+        let junk = ["en": model(knowing: []), "uk": model(knowing: ["їжа"])]
+        XCTAssertEqual(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
+                                          model: { junk[$0] }, isWord: speller(["привет"]))?.out, "привет")
+        // The best model of the conversion's script speaks as well: Russian reads "привет".
+        let best = ["en": model(knowing: ["ghbdtm"]), "uk": model(knowing: ["їжа"]), "ru": model(knowing: ["привет"])]
+        XCTAssertEqual(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
+                                          model: { best[$0] }, isWord: speller(["привет"]))?.out, "привет")
+        // A word the trigrams keep is not taken to the dictionary: it is slow.
+        var asked = 0
+        XCTAssertNil(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
+                                        model: { against[$0] }, isWord: { _, _ in asked += 1; return false }))
+        XCTAssertEqual(asked, 0)
+        // No model of the target's script: the trigrams are silent, the dictionary decides.
+        XCTAssertEqual(spellCheckedTarget("ghbdtn", cur: latin, enabled: [latin, uk], decided: nil,
+                                          model: { $0 == "en" ? against["en"] : nil }, isWord: speller(["привет"]))?.out, "привет")
+    }
+
+    func testSpellAsksTheWordCapitalizedToo() {
+        let (latin, uk) = makeLayouts()
+        let models = ["en": model(knowing: ["hello"]), "uk": model(knowing: ["привет"])]
+        func typed(_ w: String, _ words: Set<String>) -> String? {
+            spellCheckedTarget(w, cur: latin, enabled: [latin, uk], decided: nil, model: { models[$0] }, isWord: speller(words))?.out
+        }
+        // A name typed in lowercase on its own layout is a word: no conversion, by either vote.
+        XCTAssertNil(typed("ghbdtn", ["Ghbdtn", "привет"]))
+        let d = (target: uk, out: "иду", ambiguous: false)
+        XCTAssertNil(spellCheckedTarget("bdl", cur: latin, enabled: [latin, uk], decided: d,
+                                        model: { _ in nil }, isWord: speller(["Bdl"])))
+        XCTAssertEqual(spellCheckedTarget("bdl", cur: latin, enabled: [latin, uk], decided: d,
+                                          model: { _ in nil }, isWord: speller(["bdl", "Иду"]))?.out, "иду")
+        // A name typed in lowercase on the wrong layout converts.
+        XCTAssertEqual(typed("ghbdtn", ["Привет"]), "привет")
+        // The all-capitals form is not asked: "BDL" in the dictionary does not make "bdl" a word.
+        XCTAssertEqual(spellCheckedTarget("bdl", cur: latin, enabled: [latin, uk], decided: d,
+                                          model: { _ in nil }, isWord: speller(["BDL"]))?.out, "иду")
+        XCTAssertEqual(typed("ghbdtn", ["GHBDTN", "привет"]), "привет")
+    }
+
+    func testSpellNeedsADictionaryOfTheLayoutsOwnLanguage() {
+        var (cs, uk) = makeLayouts()
+        cs.languageCode = "cs"
+        let models = ["cs": model(knowing: ["hello"]), "uk": model(knowing: ["їжа", "еувлф", "привет"]), "en": model(knowing: ["hello"])]
+        // No Czech dictionary: English cannot call a Czech word misspelled.
+        XCTAssertNil(spellCheckedTarget("tedka", cur: cs, enabled: [cs, uk], decided: nil,
+                                        model: { models[$0] }, isWord: speller(["еувлф"])))
+        let d = (target: cs, out: "tedka", ambiguous: false)
+        XCTAssertEqual(spellCheckedTarget("еувлф", cur: uk, enabled: [cs, uk], decided: d,
+                                          model: { models[$0] }, isWord: speller(["еувлф"]))?.out, "tedka")
+        // With one, the same words are judged.
+        let all: Set<String> = ["en", "uk", "ru", "cs"]
+        XCTAssertEqual(spellCheckedTarget("tedka", cur: cs, enabled: [cs, uk], decided: nil,
+                                          model: { models[$0] }, isWord: speller(["еувлф"], langs: all))?.out, "еувлф")
+        XCTAssertNil(spellCheckedTarget("еувлф", cur: uk, enabled: [cs, uk], decided: d, model: { models[$0] },
+                                        isWord: speller(["еувлф"], langs: all)))
+        // A common language no layout is enabled for may stay silent.
+        let (en, _) = makeLayouts()
+        XCTAssertEqual(spellCheckedTarget("ghbdtn", cur: en, enabled: [en, uk], decided: nil, model: { models[$0] },
+                                          isWord: speller(["привет"], langs: ["en", "uk"]))?.out, "привет")
     }
 
     func testAutoDecideLeavesAbbreviations() {

@@ -39,7 +39,7 @@ final class BoundaryTests: XCTestCase {
                                 excluded: { excluded }, decide: { w, _, verdict in
             guard verdict(learnedKey(w)) != .keep, wrong.contains(w) || verdict(learnedKey(w)) == .convert
             else { return nil }
-            return (cyr, transliterate(w, from: latin, to: cyr), false, false)
+            return (cyr, transliterate(w, from: latin, to: cyr), false)
         })
     }
 
@@ -61,7 +61,7 @@ final class BoundaryTests: XCTestCase {
                                  run: &s.run, edits: &s.edits, learned: &s.learned, chainTarget: &s.chain,
                                  excluded: { false }, decide: { _, strokes, _ in
             seen = strokes
-            return (cyr, "при", false, false)
+            return (cyr, "при", false)
         })
         XCTAssertEqual(seen, [g, h, latin.charToStroke["b"]!])
         // "?" is typed on the key that is "у" on the other layout: the trail follows the key.
@@ -109,7 +109,7 @@ final class BoundaryTests: XCTestCase {
         var s = State()
         let r = evaluateBoundary(word: "hello", trail: "", cur: latin, enabled: [latin, cyr],
                                  run: &s.run, edits: &s.edits, learned: &s.learned, chainTarget: &s.chain,
-                                 excluded: { false }, decide: { w, _, _ in (cyr, w, false, false) })
+                                 excluded: { false }, decide: { w, _, _ in (cyr, w, false) })
         guard case .switchLayout(let t) = r.action else { return XCTFail("expected a switch") }
         XCTAssertEqual(t.script, .cyrillic)
     }
@@ -121,13 +121,13 @@ final class BoundaryTests: XCTestCase {
 
     func testEnterFixesOnlyALongUnambiguousWord() {
         let (latin, cyr) = layouts()
-        let wrong: (String) -> AutoDecision<L>? = { w in (cyr, transliterate(w, from: latin, to: cyr), false, false) }
+        let wrong: (String) -> AutoDecision<L>? = { w in (cyr, transliterate(w, from: latin, to: cyr), false) }
         let plan = enterFixPlan(word: "ghbdtn", trail: " ", cur: latin, decide: wrong)
         XCTAssertEqual(plan?.original, "ghbdtn ")
         XCTAssertEqual(plan?.text, "привет ")
         XCTAssertNil(enterFixPlan(word: "yt", trail: "", cur: latin, decide: wrong))   // short
         XCTAssertNil(enterFixPlan(word: "ghbdtn", trail: "", cur: latin, decide: { _ in nil }))
         XCTAssertNil(enterFixPlan(word: "ghbdtn", trail: "", cur: latin,
-                                  decide: { w in (cyr, w, true, false) }))   // ambiguous
+                                  decide: { w in (cyr, w, true) }))   // ambiguous
     }
 }

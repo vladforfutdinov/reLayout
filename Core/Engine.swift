@@ -116,7 +116,11 @@ public func transliterate(_ text: String, from src: LayoutMaps, to dst: LayoutMa
         }
     }
     var out = "", i = 0
-    func type(_ s: String, upper: Bool) { out += upper && s.first?.isLowercase == true ? s.uppercased() : s }
+    // Georgian is written without capitals: the capital of "თ" is Mtavruli "Თ", which no key types.
+    func type(_ s: String, upper: Bool) {
+        let cased = upper && s.first?.isLowercase == true && s.unicodeScalars.first.flatMap(letterScript) != Script("Geor")
+        out += cased ? s.uppercased() : s
+    }
     while i < keys.count {
         let k = keys[i]
         if let dead = k.stroke, i + 1 < keys.count, let s = keys[i + 1].stroke.flatMap({ dst.strokeToChar[$0.after(dead)] }) {

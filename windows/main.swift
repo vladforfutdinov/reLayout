@@ -211,7 +211,7 @@ while GetMessageW(&msg, nil, 0, 0) {
         triggerHotkey(.autoToggle)
     }
     // Tab / Shift+Tab / arrows / Space between the controls of our windows.
-    if [settingsWindow(), exceptionsWindow(), learnedWindow()].contains(where: { $0 != nil && IsDialogMessageW($0, &msg) }) {
+    if [settingsWindow(), exceptionsWindow(), learnedWindow(), dictionariesWindow()].contains(where: { $0 != nil && IsDialogMessageW($0, &msg) }) {
         continue
     }
     TranslateMessage(&msg)

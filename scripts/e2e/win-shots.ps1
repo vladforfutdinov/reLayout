@@ -1,5 +1,5 @@
 # In the Windows VM over SSH (run by scripts/win-shots.sh): builds C:\src\rl-shots at
-# $Ref from C:\src\rl-shots.bundle, then shoots Settings, Exceptions and Learned in
+# $Ref from C:\src\rl-shots.bundle, then shoots Settings, Exceptions, Learned and System dictionaries in
 # the light and the dark app theme with known prefs; restores prefs and theme after.
 param([string]$Ref, [string]$Label, [switch]$DebugLog)
 $ErrorActionPreference = 'Continue'
@@ -28,6 +28,7 @@ try {
     Get-Process ReLayoutWin -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 500
     & reg delete $prefs /f 2>$null | Out-Null
     & reg add $prefs /v AutoCorrect /t REG_DWORD /d 1 /f | Out-Null
+    & reg add $prefs /v AutoCorrectSpell /t REG_DWORD /d 1 /f | Out-Null
     & reg add $prefs /v Language /t REG_SZ /d en /f | Out-Null
     & reg add $prefs /v HotkeyDefaultPinned /t REG_DWORD /d 1 /f | Out-Null
     & reg add $prefs /v AutoCorrectLearned /t REG_SZ /d "ghbdtn`t??????`nrybuf`t?????" /f | Out-Null

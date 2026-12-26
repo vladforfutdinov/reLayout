@@ -18,29 +18,24 @@ Today auto-correct fixes a word at its boundary and holds the keys typed meanwhi
 
 **Why:** no keys held mid-typing, so no felt stall; the run is fixed in one erase-and-type. With the whole run in hand, each word can be decided on its own — and with the layout recorded per key, a run where the user switched layout by hand mid-word (`j,` + switch + `новлен`) is still read correctly instead of being broken by a fix that landed in the middle of it. Against: the wrong text stays on screen longer, the user keeps typing in the wrong layout, and the erase grows with the run.
 
-**Gate:** only if the trace timings (`d058e50`: `timing:` and `timing fix:` lines, macOS) show fixes regularly losing the race to typing. If the long stalls are rare and come from the spell checker's guesses, cap those first (Windows already has a 50 ms suggestion budget) and drop this item.
+**Gate:** only if the trace timings (`d058e50`: `timing:` and `timing fix:` lines, macOS) show fixes regularly losing the race to typing.
 
 **Steps:** collect a week of timings; count boundaries where keys were held (`hold` lines) and how long; decide; if it goes ahead, the pause detection and per-word re-decision belong in the engine (`AutoRun` in `Core/Auto.swift`) so both platforms share them.
 
-## Wide trigram model set
+## Trigram models: what the wide set left out
 
-Generate trigram models for ~40–60 languages of any alphabetic script (Latin, Cyrillic, Greek, Hebrew, Armenian, Georgian, Arabic) from the Hermit Dave *FrequencyWords* corpus and commit them to `Resources/trigram/`, so auto-mode works for far more language pairs than the current 8 (`de en es fr pl pt ru uk`).
+32 languages have a model (`scripts/trigram/languages.tsv`); these do not, each for its own reason.
 
-**Why low-cost:** the engine compares scripts (`Core/Script.swift`), so a pair such as Georgian ↔ English needs a model file, not a new rule; both apps load `trigram/<lang>.txt` lazily per enabled language, and both build scripts copy the whole folder. The task is a generation script, the model files, the threshold check and a docs note.
-
-**Steps:**
-1. Pilot with one new script, Georgian (corpus `ka_50k.txt`; no dead keys on the macOS layout, left to right, words split by spaces): build `ka.txt` with `gen.py`, add the Georgian key rows and a held-out word list to `calibrate.py` (its layouts are hardcoded: ru, uk, de, fr, es), and see whether the shared thresholds hold for ka ↔ en. Add an engine test for the pair. Go wide only if they do; otherwise per-script thresholds come first.
-2. Write `scripts/trigram/build-all.sh`: a curated language list + alias map (e.g. macOS `nb` → FrequencyWords corpus `no`), download corpora to the gitignored `scripts/trigram/corpora/` (prefer `<code>_50k.txt`, fall back to `_full.txt`), run `gen.py` per language → `Resources/trigram/<lang>.txt`, skip-and-warn on a missing corpus, print a summary. Leave the shipped 8 as they are: `uk` is built from a filtered list (`Resources/trigram/NOTICE`).
-3. Run it; sanity-check output format vs `ru.txt` (`# …` comment, `floor <n>`, sorted `trigram <logprob>` lines).
-4. `swift test` + `./scripts/build.sh`; confirm the `.app` bundles the full `Contents/Resources/trigram/` set.
-5. Update the language list in README's Auto-correct section and `NOTICE`.
-
-**Caveats:**
-- Auto-mode is **cross-script only** by default (same-script ru ↔ uk is an experimental opt-in, `autoSameScript`): Latin ↔ Latin pairs never auto-fire. Latin models serve as cross-script targets and as the check that a word is junk in its own language.
-- The thresholds in `Core/Auto.swift` (`autoGarbage`, `autoMargin`, `autoPlausible`, `autoPunctPlausible`) are tuned for ru/uk ↔ en only; scripts with short words or no vowels (Hebrew, Arabic) are the likeliest to miss them.
-- Out of scope: scripts that write vowels or tones as combining marks (Devanagari and other Indic scripts, Thai). `gen.py` keeps only words made of letters (category `L`), so it would drop most of their words; Thai also has no spaces between words, so there is no word boundary to fix at.
-- Right-to-left text (Hebrew, Arabic) has never been tried with the erase-and-type fix.
-- Size: 8 models take 916 KB, so 40–60 take about 5–7 MB in the repo and the app. At that size a compact binary model format is worth weighing.
+- **Arabic, Persian.** The Arabic layout has a key that types two letters (لا), and the lists carry vowel marks `gen.py` drops; the same right-to-left question.
+- **Armenian.** No FrequencyWords list; an OPUS one would do. The macOS layout follows QWERTY by sound, so expect a margin like Georgian's.
+- **Serbian, Macedonian.** The Latin and the Cyrillic Serbian layout both report `sr`, so one model file cannot serve both; the lookup needs the script in the key first.
+- **Cyrillic layouts that follow QWERTY by sound.** The margin is per script, and Cyrillic has none: measured against English at 0.5, Russian – QWERTY converts 0.27 % / 0.18 % of right words (the standard layout 0.03 %), Bulgarian – QWERTY 0.17 % / 0.20 %; at 0.9 both are under 0.1 % with 78–88 % fixed. Needs a margin per layout, or a way to tell such a layout from its keys.
+- **Same-script pairs with the new models.** The experimental "between similar layouts" option is now offered for ru + bg, ru + be, en + it and so on (`hasSimilarLayouts`), at the default margin 1.5 that was never measured for them.
+- **Size.** `Resources/trigram` is 4.2 MB of text, more than the rest of the app. A binary format, or fewer decimals, if the download size matters.
+- **A key that types punctuation ends the word.** When a letter of the intended word sits on a key that is punctuation on the current layout, `AutoRun` starts a new word there, so the keys before it stay as typed: English on Hebrew 7.0 % of words ("what" → "׳hat", w is ׳), Icelandic on Russian 8.6 % (þ is "."), Lithuanian 3.4 %, Croatian 2.0 %, Slovenian 1.6 %, Kazakh on English 1.5 %, Hungarian 1.1 % (`calibrate.swift`, column "wrong"). `mapsToOtherScript` counts such a key as word material only toward a non-Latin layout, on purpose (German ö on ";"); it needs a rule that tells "׳ישא" from a word after real punctuation.
+- **A word that changes script at a hyphen.** "facebook-ში", "ב-google", "google-а" typed with a layout switch at the hyphen can go through the mixed-word branch of `decideAutoTarget` and be rewritten ("ב-google" → "c-google"); Hebrew does it today, the other models are kept from it by the Latin words in their lists. Leave a word alone when its scripts meet at a connector.
+- **The system dictionary on Windows.** The voting rule's quality (HISTORY) was measured on macOS dictionaries only; on Windows only its cost is measured. The quality run needs the dictionaries of the ten comparison languages and Russian in the VM (`calibrate.swift` with the Windows checker in place of `NSSpellChecker`; installing them over SSH is refused, "Access is denied", so through Settings → Dictionaries… or Windows Settings). Not checked either: whether the Windows Spell Checking API can report a language as supported and then pass any text, whether it passes any all-capitals string as `NSSpellChecker` does, whether a running process sees a dictionary installed meanwhile, and which languages with a "Basic typing" feature have no spelling dictionary in it; `e2e-win.ps1 -Spell` needs the "Basic typing" feature of Russian or Ukrainian installed in the VM. Lowercase abbreviations are still converted by mistake on both platforms ("мгу", "nba").
+- **"º" and "ª" count as capitals.** `transliterate` re-cases by `Character.isUppercase`, true for both: Russian typed on the Portuguese layout comes out capitalised ("ºjhjij" → "Хорошо"), 3.7 % of words. The scalar's `properties.isUppercase` is false for them (not tried).
 
 ## Windows: check the typed word against the field before erasing it
 
@@ -74,14 +69,14 @@ Today Windows users download the installer or portable exe from the release page
 
 ## Typo repair in the right layout ("чтото" → "что-то")
 
-The spell-check option today repairs one-letter typos only in words typed in the wrong layout (`spellRepairedTarget` in `Core/Auto.swift`). A word typed in the right layout with a typo is left alone. Measured 2026-11-25: `NSSpellChecker` (language `ru`) marks "чтото", "ктото", "какойто" misspelled and lists "что-то" / "кто-то" / "какой-то" first among its guesses; for "приввет" it does not guess "привет" at all, so the own doubled-letter / swap step in `repairedSpelling` stays necessary.
+The spell-check option repairs no typos: the repair of a wrong-layout word (`spellRepairedTarget`, `repairedSpelling`, `isOneEdit`, the platforms' suggestion calls) was removed with the voting rule (HISTORY) and is in git before that commit. A word typed in the right layout with a typo is left alone. Measured 2026-11-25: `NSSpellChecker` (language `ru`) marks "чтото", "ктото", "какойто" misspelled and lists "что-то" / "кто-то" / "какой-то" first among its guesses; for "приввет" it does not guess "привет" at all, so an own doubled-letter / swap step is necessary.
 
-**Why:** the system dictionary is the allowed exception to "no word list"; the plumbing (spell check, guesses, retype in place, learning by revert) already exists, so the feature is a Core branch plus a setting, not a new subsystem.
+**Why:** the system dictionary is the allowed exception to "no word list"; the spell check, retype in place and learning by revert exist; the candidate search and the suggestion calls have to be restored from git.
 
 **Steps:**
-- New branch in `autoDecision` (`Core/Learned.swift`): word in the current layout, `spellOverrideMinLetters`+ letters, not capitalized, misspelled in its script → `repairedSpelling` candidate → retype in the same layout, no input-source switch.
-- `repairedSpelling`: drop the `allSatisfy(\.isLetter)` filter for this path (hyphenated forms) and accept the first guess that is one edit away instead of demanding a single candidate ("чтото" has four guesses, one within one edit).
+- New branch in `autoDecision` (`Core/Learned.swift`): word in the current layout, `spellOverrideMinLetters`+ letters, not capitalized, misspelled in its script → a repair candidate → retype in the same layout, no input-source switch.
+- The candidate search: no `allSatisfy(\.isLetter)` filter (hyphenated forms), and accept the first guess that is one edit away instead of demanding a single candidate ("чтото" has four guesses, one within one edit).
 - Separate setting, default off, key in every `Resources/<lang>.lproj/Localizable.strings`; both apps read it.
 - Tests in `Tests/ReLayoutCoreTests/`: "чтото" → "что-то", "ктото" → "кто-то", a correctly spelled word untouched, a capitalized word untouched.
 - Check the Windows spell checker's guesses for the same words (depends on an installed Russian language pack); the feature may be macOS-only at first.
-- Risk to weigh before shipping: this duplicates the OS autocorrect; false positives on slang and names are limited by the existing gates (length, single one-edit candidate, `RevertWatch`).
+- Risk to weigh before shipping: this duplicates the OS autocorrect; false positives on slang and names: the removed repair turned lowercase names into other words ("минск" → "финск", "урал" → "урла"), so names need a gate of their own.

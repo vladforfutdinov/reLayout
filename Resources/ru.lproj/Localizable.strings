@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "Отменено.";
 "settings.dict.failed" = "Не установлено (ошибка %@).";
 "settings.dict.restart" = "Установлено. Перезагрузите Windows, если словарь всё ещё не виден.";
+"settings.dict.used" = "Используется";
+"settings.dict.silent" = "Не отвечает";
+"settings.dict.needsRestart" = "Нужен перезапуск";
+"settings.dict.noneMac" = "Нет словаря";
+"settings.dict.hint.mac" = "Словари, которыми пользуется опция. Чтобы добавить словарь, положите его файлы Hunspell (.aff и .dic) в ~/Library/Spelling и перезапустите reLayout.";
+"settings.dict.relaunch" = "Перезапустить reLayout";
 "settings.autoCorrectUnavailable" = "Нужны раскладки разных письменностей, например английская и кириллическая. Раскладки одной письменности (%@) надёжно не различить: пользуйтесь горячей клавишей.";
 
 // per-app features (stored as exception lists)

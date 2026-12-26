@@ -52,7 +52,8 @@ private func makeDictControl(_ cls: String, _ text: String, _ style: Int32,
 
 private func stateText(_ state: DictionaryState) -> String {
     switch state {
-    case .installed: return L("settings.dict.installed")
+    case .installed(let answers):
+        return L(answers == true ? "settings.dict.used" : answers == false ? "settings.dict.silent" : "settings.dict.installed")
     case .missing(let tag): return L(dictInstalling && tag == dictInstallingTag ? "settings.dict.installing" : "settings.dict.missing")
     case .none: return L("settings.dict.none")
     case .unknown: return ""
@@ -122,7 +123,8 @@ private func buildDictionaries(_ hwnd: HWND?) {
     let font = uiFont(dpi: dictDpi)
     func textWidth(_ text: String) -> Int32 { uiTextWidth(text, hwnd, font: font, dpi: dictDpi) }
     let installW = textWidth(L("settings.dict.install")) + 20
-    let stateW = [L("settings.dict.installed"), L("settings.dict.missing"), L("settings.dict.none"), L("settings.dict.installing")]
+    let stateW = [L("settings.dict.installed"), L("settings.dict.missing"), L("settings.dict.none"), L("settings.dict.installing"),
+                  L("settings.dict.used"), L("settings.dict.silent")]
         .map(textWidth).max()! + 4
     let widestName = dictRows.prefix(dictMaxRows).map { textWidth($0.name) }.max() ?? 0
     dictClientW = min(max(340, 32 + widestName + 4 + 16 + installW + stateW), 560)
@@ -159,10 +161,17 @@ private func buildDictionaries(_ hwnd: HWND?) {
 }
 
 /// Re-reads the dictionaries on the calling thread, then shows them on the UI thread.
-private func refreshDictionaryStates(then: @escaping () -> Void = {}) {
-    let rows = dictionaryStates(WinLayout.installedList())
+private func refreshDictionaryStates(askRunning: Bool = true, then: @escaping () -> Void = {}) {
+    let fresh = dictionaryStates(WinLayout.installedList(), askRunning: askRunning)
     postToUI {
-        let sameLanguages = rows.map(\.name) == dictRows.map(\.name)
+        let sameLanguages = fresh.map(\.name) == dictRows.map(\.name)
+        var rows = fresh
+        // Not asked this time: a row keeps the answer it had.
+        if !askRunning, sameLanguages {
+            for i in rows.indices {
+                if case .installed = rows[i].state, case .installed = dictRows[i].state { rows[i].state = dictRows[i].state }
+            }
+        }
         dictRows = rows.map(withoutDictionary)
         then()
         guard let hwnd = dictHwnd else { return }
@@ -181,7 +190,8 @@ private func startInstall(_ hwnd: HWND?, row: Int) {
     dictMessage = ""
     showDictionaryStates(hwnd)
     startThread {
-        let code = installDictionaries(tags, owner: hwnd) { refreshDictionaryStates() }
+        let code = installDictionaries(tags, owner: hwnd) { refreshDictionaryStates(askRunning: false) }
+        relayout_spell_reset()   // the checkers in use predate the install: before they are asked again
         refreshDictionaryStates {
             dictInstalling = false
             let left = missingTags().filter(tags.contains)
@@ -195,10 +205,8 @@ private func startInstall(_ hwnd: HWND?, row: Int) {
                 featuresWithoutDictionary.formUnion(left)
                 dictRows = dictRows.map(withoutDictionary)
             }
-            startThread {
-                relayout_spell_reset()            // the checkers in use predate the install
-                postToUI { reloadAutoMode(); refreshSettingsAuto() }
-            }
+            reloadAutoMode()
+            refreshSettingsAuto()
         }
     }
 }
@@ -258,7 +266,10 @@ func openDictionaries(owner: HWND?) {
     guard let hwnd = dictHwnd else { return }
     dictDpi = windowDpi(hwnd)
     buildDictionaries(hwnd)
-    startThread { refreshDictionaryStates() }   // asked afresh at every opening, off the UI thread
+    startThread {   // asked afresh at every opening, off the UI thread
+        relayout_spell_reset()   // a dictionary installed outside the app is behind a checker opened before it
+        refreshDictionaryStates()
+    }
     sizeCenteredOverOwner(hwnd, owner: owner, clientWidth: dsc(dictClientW), clientHeight: dsc(dictClientH))
     beginModal(hwnd)
     showAndFocus(hwnd)

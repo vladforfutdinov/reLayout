@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "Abgebrochen.";
 "settings.dict.failed" = "Nicht installiert (Fehler %@).";
 "settings.dict.restart" = "Installiert. Starten Sie Windows neu, falls es weiterhin als fehlend erscheint.";
+"settings.dict.used" = "In Gebrauch";
+"settings.dict.silent" = "Antwortet nicht";
+"settings.dict.needsRestart" = "Neustart nötig";
+"settings.dict.noneMac" = "Kein Wörterbuch";
+"settings.dict.hint.mac" = "Wörterbücher, die die Option nutzt. Zum Hinzufügen die Hunspell-Dateien (.aff und .dic) in ~/Library/Spelling legen und reLayout neu starten.";
+"settings.dict.relaunch" = "reLayout neu starten";
 "settings.autoCorrectUnavailable" = "Braucht Layouts verschiedener Schriften, z. B. Englisch und ein kyrillisches. Layouts einer Schrift (%@) lassen sich nicht zuverlässig unterscheiden: Nutzen Sie den Hotkey.";
 
 // per-app features (stored as exception lists)

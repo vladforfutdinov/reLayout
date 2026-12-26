@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "취소되었습니다.";
 "settings.dict.failed" = "설치되지 않았습니다(오류 %@).";
 "settings.dict.restart" = "설치했습니다. 계속 없는 것으로 표시되면 Windows를 다시 시작하세요.";
+"settings.dict.used" = "사용 중";
+"settings.dict.silent" = "응답 없음";
+"settings.dict.needsRestart" = "재시작 필요";
+"settings.dict.noneMac" = "사전 없음";
+"settings.dict.hint.mac" = "이 옵션이 사용하는 사전입니다. 추가하려면 Hunspell 파일(.aff, .dic)을 ~/Library/Spelling에 넣고 reLayout을 재시작하세요.";
+"settings.dict.relaunch" = "reLayout 재시작";
 "settings.autoCorrectUnavailable" = "문자 체계가 다른 배열이 필요합니다(예: 영어와 키릴 문자). 같은 문자 체계의 배열(%@)은 확실하게 구분할 수 없으니 단축키를 사용하세요.";
 
 // per-app features (stored as exception lists)

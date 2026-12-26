@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "已取消。";
 "settings.dict.failed" = "未安装（错误 %@）。";
 "settings.dict.restart" = "已安装。如果仍显示为缺失，请重新启动 Windows。";
+"settings.dict.used" = "使用中";
+"settings.dict.silent" = "无响应";
+"settings.dict.needsRestart" = "需要重新启动";
+"settings.dict.noneMac" = "没有词典";
+"settings.dict.hint.mac" = "此选项使用的词典。要添加词典，请将其 Hunspell 文件（.aff 和 .dic）放入 ~/Library/Spelling，然后重新启动 reLayout。";
+"settings.dict.relaunch" = "重新启动 reLayout";
 "settings.autoCorrectUnavailable" = "需要不同文字的布局，例如英语和西里尔字母。同一文字的布局（%@）无法可靠区分：请使用快捷键。";
 
 // per-app features (stored as exception lists)

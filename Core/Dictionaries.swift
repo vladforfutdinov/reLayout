@@ -64,3 +64,30 @@ public func dictionaryInstallOutcome(code: UInt32, missing: Bool) -> DictionaryI
     default: return .failed(code)
     }
 }
+
+/// What the dictionaries window says about one layout language.
+public enum DictionaryCheck: Equatable {
+    case used       // the program asks it, and it refuses a non-word
+    case silent     // the program sees it, and it refuses nothing
+    case restart    // the system has it, the running program does not see it
+    case missing
+}
+
+public func dictionaryCheck(inSystem: Bool, seen: Bool, answers: Bool) -> DictionaryCheck {
+    if seen { return answers ? .used : .silent }
+    return inSystem ? .restart : .missing
+}
+
+/// Languages of the Hunspell dictionaries among a folder's file names: `ka.dic` next to
+/// `ka.aff`, `pt_BR.dic` next to `pt_BR.aff`. A language is its code before `_` or `-`.
+public func hunspellDictionaryLanguages(files: [String]) -> Set<String> {
+    let names = Set(files)
+    var langs: Set<String> = []
+    for f in names where f.hasSuffix(".dic") {
+        let stem = String(f.dropLast(4))
+        guard names.contains(stem + ".aff") else { continue }
+        let code = stem.prefix { $0 != "_" && $0 != "-" }.lowercased()
+        if (2...3).contains(code.count), code.allSatisfy({ $0.isASCII && $0.isLetter }) { langs.insert(code) }
+    }
+    return langs
+}

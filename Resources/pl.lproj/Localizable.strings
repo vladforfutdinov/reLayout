@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "Anulowano.";
 "settings.dict.failed" = "Nie zainstalowano (błąd %@).";
 "settings.dict.restart" = "Zainstalowano. Uruchom ponownie Windows, jeśli nadal widnieje jako brakujący.";
+"settings.dict.used" = "W użyciu";
+"settings.dict.silent" = "Nie odpowiada";
+"settings.dict.needsRestart" = "Wymaga restartu";
+"settings.dict.noneMac" = "Brak słownika";
+"settings.dict.hint.mac" = "Słowniki, z których korzysta opcja. Aby dodać słownik, umieść jego pliki Hunspell (.aff i .dic) w ~/Library/Spelling i uruchom reLayout ponownie.";
+"settings.dict.relaunch" = "Uruchom reLayout ponownie";
 "settings.autoCorrectUnavailable" = "Wymaga układów różnych pism, np. angielskiego i cyrylickiego. Układów jednego pisma (%@) nie da się pewnie odróżnić: użyj skrótu.";
 
 // per-app features (stored as exception lists)

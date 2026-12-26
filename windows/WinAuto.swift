@@ -598,5 +598,5 @@ func spellAvailable() -> Bool {
     let layouts = WinLayout.installedList()
     // The table first: it costs no wait for the spell thread.
     return layouts.contains { $0.localeName().flatMap(windowsBasicTypingTag) != nil }
-        || dictionaryStates(layouts).contains { $0.state == .installed }
+        || dictionaryStates(layouts).contains { $0.state == .installed(answers: nil) }
 }

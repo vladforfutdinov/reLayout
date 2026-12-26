@@ -788,6 +788,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     private weak var autoEnterCb: NSButton?
     private weak var autoSimilarCb: NSButton?
     private weak var autoSpellCb: NSButton?
+    private weak var dictBtn: NSButton?
+    private var dictWindow: NSWindow?
+    private weak var dictRows: NSStackView?
+    private weak var dictRelaunchBtn: NSButton?
+    private var dictTimer: Timer?
     private weak var learnedLabel: NSTextField?
     private weak var learnedViewBtn: NSButton?
     private var learnedWindow: NSWindow?
@@ -827,6 +832,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
 
     deinit {
         DistributedNotificationCenter.default().removeObserver(self)
+    }
+
+    // Launching the running app again (Finder, Spotlight) opens Settings: the menu-bar icon may be hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openReLayoutSettings()
+        return false
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -995,6 +1006,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         }
         learnedLabel?.stringValue = String(format: L("settings.learned"), String(learnedConvert.count + learnedKeep.count))
         learnedViewBtn?.isEnabled = ok && autoMode
+        dictBtn?.isEnabled = ok && autoMode
         autoInfo?.isHidden = ok
         autoInfo?.toolTip = String(format: L("settings.autoCorrectUnavailable"),
                                    enabled.map(\.name).joined(separator: ", "))
@@ -1432,7 +1444,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         let spellInfo = NSImageView(image: NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil) ?? NSImage())
         spellInfo.contentTintColor = .secondaryLabelColor
         spellInfo.toolTip = L("settings.autoCorrectSpell.tip")
-        let spellRow = NSStackView(views: [spellCb, spellInfo])
+        let dictView = NSButton(title: L("settings.dict.button"), target: self, action: #selector(openDictionaries))
+        dictView.bezelStyle = .rounded
+        let spellRow = NSStackView(views: [spellCb, spellInfo, spacer(), dictView])
         spellRow.orientation = .horizontal; spellRow.spacing = 4; spellRow.alignment = .centerY
         spellRow.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 0)
         let learnedLbl = NSTextField(labelWithString: "")
@@ -1443,7 +1457,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         learnedRow.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 0)
 
         self.autoCb = autoCb; autoExcBtn = excBtn; autoInfo = autoInfoIcon; autoEnterCb = enterCb; autoSimilarCb = similarCb
-        autoSpellCb = spellCb
+        autoSpellCb = spellCb; dictBtn = dictView
         learnedLabel = learnedLbl; learnedViewBtn = learnedView
         updateAutoAvailability()
 
@@ -1962,6 +1976,119 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         return w
     }
 
+    // MARK: - System dictionaries (what the spell option can use)
+
+    @objc private func openDictionaries() {
+        guard let parent = settingsWindow else { return }
+        let w = dictWindow ?? buildDictionariesWindow()
+        reloadDictionaryRows()
+        present(w, over: parent)
+        checkDictionaries()
+        // A dictionary still loading starts to answer, and one dropped into the folder shows up.
+        dictTimer?.invalidate()
+        dictTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
+            guard let self, self.dictWindow?.sheetParent != nil else { t.invalidate(); return }
+            self.checkDictionaries()
+        }
+    }
+
+    @objc private func dictDone() {
+        (dictWindow as? SettingsWindow)?.dismiss()
+    }
+
+    private func dictionaryRows() -> [(name: String, check: DictionaryCheck)] {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: NSHomeDirectory() + "/Library/Spelling")) ?? []
+        let onDisk = hunspellDictionaryLanguages(files: files)
+        let locale = Locale(identifier: Loc.override ?? Locale.preferredLanguages.first ?? "en")
+        var listed: Set<String> = []
+        return Layout.enabledList().compactMap(\.languageCode).filter { listed.insert($0).inserted }.map { lang in
+            let id = spellLanguages[lang]
+            let raw = locale.localizedString(forLanguageCode: lang) ?? lang
+            return (raw.prefix(1).localizedUppercase + raw.dropFirst(),
+                    dictionaryCheck(inSystem: id != nil || onDisk.contains(lang), seen: id != nil,
+                                    answers: id.map(spellAnswering.contains) ?? false))
+        }
+    }
+
+    private func reloadDictionaryRows() {
+        let rows = dictionaryRows()
+        dictRows?.setViews(rows.map { row in
+            let name = NSTextField(labelWithString: row.name)
+            let key: String
+            switch row.check {
+            case .used: key = autoSpell ? "settings.dict.used" : "settings.dict.installed"
+            case .silent: key = "settings.dict.silent"
+            case .restart: key = "settings.dict.needsRestart"
+            case .missing: key = "settings.dict.noneMac"
+            }
+            let state = NSTextField(labelWithString: L(key))
+            state.textColor = row.check == .used ? .labelColor : .secondaryLabelColor
+            let gap = NSView()
+            gap.setContentHuggingPriority(.init(1), for: .horizontal)
+            let line = NSStackView(views: [name, gap, state])
+            line.orientation = .horizontal
+            return line
+        }, in: .top)
+        dictRelaunchBtn?.isHidden = !rows.contains { $0.check == .restart }
+    }
+
+    private func checkDictionaries() {
+        let words = spellWarmUp(Layout.enabledList()).compactMap { w in spellLanguages[w.lang].map { (id: $0, word: w.word) } }
+        DispatchQueue.global(qos: .utility).async {
+            let answering = words.filter { Self.spellRefuses($0.id, $0.word) }.map(\.id)
+            DispatchQueue.main.async {
+                self.spellAnswering.formUnion(answering)
+                self.reloadDictionaryRows()
+            }
+        }
+    }
+
+    // The spell checker lists its dictionaries once per process, so one added later is
+    // used only by a new process; that one starts after this one is gone and has let go of the hotkeys.
+    @objc private func relaunch() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; open \"$0\"",
+                       Bundle.main.bundlePath, String(getpid())]
+        guard (try? p.run()) != nil else { return }
+        dictDone()   // a sheet refuses the app's termination
+        NSApp.terminate(nil)
+    }
+
+    private func buildDictionariesWindow() -> NSWindow {
+        let w = SettingsWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 200),
+                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        w.title = L("settings.dict.title")
+        w.isReleasedWhenClosed = false
+        let hint = NSTextField(wrappingLabelWithString: L("settings.dict.hint.mac"))
+        hint.font = .systemFont(ofSize: 11)
+        hint.textColor = .secondaryLabelColor
+        let rows = NSStackView()
+        rows.orientation = .vertical; rows.alignment = .leading; rows.spacing = 6
+        func btn(_ key: String, _ sel: Selector) -> NSButton {
+            let b = NSButton(title: L(key), target: self, action: sel)
+            b.bezelStyle = .rounded; b.controlSize = .small
+            return b
+        }
+        let relaunch = btn("settings.dict.relaunch", #selector(relaunch))
+        let gap = NSView()
+        gap.setContentHuggingPriority(.init(1), for: .horizontal)
+        let bar = NSStackView(views: [relaunch, gap, btn("settings.exc.done", #selector(dictDone))])
+        bar.orientation = .horizontal; bar.spacing = 8
+        let content = NSStackView(views: [hint, rows, bar])
+        content.orientation = .vertical; content.alignment = .leading; content.spacing = 12
+        content.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        w.contentView = content
+        NSLayoutConstraint.activate([
+            content.widthAnchor.constraint(equalToConstant: 340),
+            hint.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -32),
+            rows.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -32),
+            bar.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -32),
+        ])
+        dictWindow = w; dictRows = rows; dictRelaunchBtn = relaunch
+        return w
+    }
+
     // MARK: - Auto-correct exceptions (per-app deny-list editor)
 
     // Presented as a sheet on Settings → modal to it: the user can't refocus Settings
@@ -2156,7 +2283,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             if let sheet = w.attachedSheet { w.endSheet(sheet) }
             w.close()
         }
-        excWindow = nil; learnedWindow = nil   // cached sheets carry the old language
+        excWindow = nil; learnedWindow = nil; dictWindow = nil   // cached sheets carry the old language
         creditsWindow = nil
         DispatchQueue.main.async { self.openReLayoutSettings() }
     }
@@ -2273,7 +2400,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     private lazy var spellLanguages: [String: String] = {
         var m: [String: String] = [:]
         for id in NSSpellChecker.shared.availableLanguages {
-            let code = String(id.prefix(2))
+            let code = String(id.prefix { $0 != "_" && $0 != "-" })
             if m[code] == nil || id == code { m[code] = id }
         }
         return m
@@ -2291,6 +2418,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // Dictionaries that refused their warm-up non-word. One that is listed but not installed
     // finds no mistake in any text, and one still loading may do the same for a few seconds.
     private var spellAnswering: Set<String> = []
+    private static func spellRefuses(_ id: String, _ word: String) -> Bool {
+        NSSpellChecker.shared.checkSpelling(of: word, startingAt: 0, language: id, wrap: false,
+                                            inSpellDocumentWithTag: 0, wordCount: nil).location != NSNotFound
+    }
     /// Has the system load the dictionaries auto-correct will ask, off the main thread: else
     /// the first word waits for them inside the key tap.
     /// A dictionary is asked only after it has refused its non-word.
@@ -2298,11 +2429,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         guard autoMode, autoSpell else { return }
         let words = spellWarmUp(Layout.enabledList()).compactMap { w in spellLanguages[w.lang].map { (id: $0, word: w.word) } }
         DispatchQueue.global(qos: .utility).async {
-            let t = uptimeMs(), checker = NSSpellChecker.shared
-            func refuses(_ id: String, _ word: String) -> Bool {
-                checker.checkSpelling(of: word, startingAt: 0, language: id, wrap: false,
-                                      inSpellDocumentWithTag: 0, wordCount: nil).location != NSNotFound
-            }
+            let t = uptimeMs(), refuses = Self.spellRefuses
             var silent = words.filter { !refuses($0.id, $0.word) }
             let ms = uptimeMs() - t
             let answering = Set(words.map(\.id)).subtracting(silent.map(\.id))

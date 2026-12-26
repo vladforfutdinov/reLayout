@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "キャンセルしました。";
 "settings.dict.failed" = "インストールできませんでした（エラー %@）。";
 "settings.dict.restart" = "インストールしました。まだ未インストールと表示される場合は Windows を再起動してください。";
+"settings.dict.used" = "使用中";
+"settings.dict.silent" = "応答なし";
+"settings.dict.needsRestart" = "再起動が必要";
+"settings.dict.noneMac" = "辞書なし";
+"settings.dict.hint.mac" = "このオプションが使う辞書です。追加するには、Hunspell ファイル（.aff と .dic）を ~/Library/Spelling に置き、reLayout を再起動します。";
+"settings.dict.relaunch" = "reLayout を再起動";
 "settings.autoCorrectUnavailable" = "文字体系の異なる配列が必要です（例：英語とキリル文字）。同じ文字体系の配列（%@）は確実に区別できないため、ホットキーを使ってください。";
 
 // per-app features (stored as exception lists)

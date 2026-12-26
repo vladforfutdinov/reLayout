@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "Cancelled.";
 "settings.dict.failed" = "Not installed (error %@).";
 "settings.dict.restart" = "Installed. Restart Windows if it still shows as missing.";
+"settings.dict.used" = "In use";
+"settings.dict.silent" = "Not answering";
+"settings.dict.needsRestart" = "Needs a restart";
+"settings.dict.noneMac" = "No dictionary";
+"settings.dict.hint.mac" = "Dictionaries the option uses. To add one, put its Hunspell files (.aff and .dic) into ~/Library/Spelling and restart reLayout.";
+"settings.dict.relaunch" = "Restart reLayout";
 "settings.autoCorrectUnavailable" = "Needs layouts of different scripts, e.g. English and a Cyrillic one. Layouts of one script (%@) can’t be told apart reliably: use the hotkey.";
 
 // per-app features (stored as exception lists)

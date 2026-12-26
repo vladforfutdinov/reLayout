@@ -67,4 +67,23 @@ final class DictionariesTests: XCTestCase {
         XCTAssertEqual(windowsBasicTypingCapability("uk-UA"), "Language.Basic~~~uk-UA~0.0.1.0")
         XCTAssertTrue(windowsBasicTypingTags.allSatisfy { $0.allSatisfy { $0.isASCII && ($0.isLetter || $0 == "-") } })
     }
+
+    func testWhatARowSaysAboutADictionary() {
+        XCTAssertEqual(dictionaryCheck(inSystem: true, seen: true, answers: true), .used)
+        XCTAssertEqual(dictionaryCheck(inSystem: true, seen: true, answers: false), .silent)
+        XCTAssertEqual(dictionaryCheck(inSystem: false, seen: true, answers: false), .silent)
+        XCTAssertEqual(dictionaryCheck(inSystem: true, seen: false, answers: false), .restart)
+        XCTAssertEqual(dictionaryCheck(inSystem: false, seen: false, answers: false), .missing)
+        // A dictionary the program does not see cannot be the one that answered.
+        XCTAssertEqual(dictionaryCheck(inSystem: true, seen: false, answers: true), .restart)
+    }
+
+    func testHunspellFilesNameTheirLanguage() {
+        XCTAssertEqual(hunspellDictionaryLanguages(files: ["ka.aff", "ka.dic", "pt_BR.dic", "pt_BR.aff", "en-GB.aff", "en-GB.dic"]),
+                       ["ka", "pt", "en"])
+        // A word list without its affix file is not a dictionary, nor is the system's own data.
+        XCTAssertEqual(hunspellDictionaryLanguages(files: ["hy.dic", "LocalDictionary", "dynamic-counts.dat", "uk.aff"]), [])
+        XCTAssertEqual(hunspellDictionaryLanguages(files: ["KA.dic", "KA.aff", "x.dic", "x.aff", "words.dic", "words.aff", "к.dic", "к.aff"]),
+                       ["ka"])
+    }
 }

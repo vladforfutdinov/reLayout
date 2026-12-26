@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "Annulé.";
 "settings.dict.failed" = "Non installé (erreur %@).";
 "settings.dict.restart" = "Installé. Redémarrez Windows s’il apparaît encore comme manquant.";
+"settings.dict.used" = "Utilisé";
+"settings.dict.silent" = "Ne répond pas";
+"settings.dict.needsRestart" = "Redémarrage requis";
+"settings.dict.noneMac" = "Pas de dictionnaire";
+"settings.dict.hint.mac" = "Dictionnaires utilisés par l’option. Pour en ajouter un, placez ses fichiers Hunspell (.aff et .dic) dans ~/Library/Spelling et redémarrez reLayout.";
+"settings.dict.relaunch" = "Redémarrer reLayout";
 "settings.autoCorrectUnavailable" = "Il faut des dispositions d’écritures différentes, p. ex. anglaise et cyrillique. Les dispositions d’une même écriture (%@) ne se distinguent pas de façon fiable : utilisez le raccourci.";
 
 // per-app features (stored as exception lists)

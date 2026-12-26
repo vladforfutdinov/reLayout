@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "Cancelado.";
 "settings.dict.failed" = "No instalado (error %@).";
 "settings.dict.restart" = "Instalado. Reinicia Windows si sigue apareciendo como ausente.";
+"settings.dict.used" = "En uso";
+"settings.dict.silent" = "No responde";
+"settings.dict.needsRestart" = "Requiere reinicio";
+"settings.dict.noneMac" = "Sin diccionario";
+"settings.dict.hint.mac" = "Diccionarios que usa la opción. Para añadir uno, pon sus archivos Hunspell (.aff y .dic) en ~/Library/Spelling y reinicia reLayout.";
+"settings.dict.relaunch" = "Reiniciar reLayout";
 "settings.autoCorrectUnavailable" = "Necesita distribuciones de escrituras distintas, p. ej. inglesa y una cirílica. Las distribuciones de una misma escritura (%@) no se distinguen de forma fiable: usa el atajo.";
 
 // per-app features (stored as exception lists)

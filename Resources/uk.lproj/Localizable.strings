@@ -40,6 +40,12 @@
 "settings.dict.cancelled" = "Скасовано.";
 "settings.dict.failed" = "Не встановлено (помилка %@).";
 "settings.dict.restart" = "Встановлено. Перезавантажте Windows, якщо словника досі не видно.";
+"settings.dict.used" = "Використовується";
+"settings.dict.silent" = "Не відповідає";
+"settings.dict.needsRestart" = "Потрібен перезапуск";
+"settings.dict.noneMac" = "Немає словника";
+"settings.dict.hint.mac" = "Словники, якими користується опція. Щоб додати словник, покладіть його файли Hunspell (.aff і .dic) у ~/Library/Spelling і перезапустіть reLayout.";
+"settings.dict.relaunch" = "Перезапустити reLayout";
 "settings.autoCorrectUnavailable" = "Потрібні розкладки різних писемностей, наприклад англійська та кирилична. Розкладки однієї писемності (%@) надійно не розрізнити: користуйтеся гарячою клавішею.";
 
 // per-app features (stored as exception lists)

@@ -4,6 +4,15 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.6.0 — the dictionaries window says what the program can use; a restart button on macOS
+
+- Owner's ask: show what the system has and what the program sees and can use, check the install flow again, and add a restart button if a restart is really needed. Measured on macOS 27.3 with a probe: a process started before a Hunspell pair appears in `~/Library/Spelling` does not list it 36 s later, a process started after lists it at once. So macOS gets a Dictionaries sheet (engine `dictionaryCheck`: in use, not answering, needs a restart, none) with a Restart reLayout button shown only for the third state; Windows needs no restart, its window resets the checkers at opening and says "In use" or "Not answering" for an installed dictionary.
+- Review, two rounds. First: the restart did not quit the app (a sheet refuses the app's termination, reproduced with a script; the sheet is ended first now), the cached sheet kept the old UI language, a dictionary installed outside the app read "Not answering" on Windows, a three-letter language never left "Needs a restart" (the macOS key was the id's first two letters), timers stacked on a quick reopen. Second: "no answer" read as "Not answering", the reset left the common languages cold, rows changed label during an install. The three fixes of the second round were not reviewed again.
+- macOS VM, live: English, Russian, Ukrainian "In use", Georgian "No dictionary"; with a 20-word `ka` pair added, "Needs a restart" and the button; after the button a new process and Georgian "In use" (warm-up trace: asked and answering `en,ka,ru,uk`). Windows VM: the build passes, the window shows "In use" for the three installed dictionaries in both themes. Not exercised: "Not answering" and the install flow on Windows (every dictionary is installed there, and the UAC prompt cannot be pressed over SSH); the e2e passes were not run on this change.
+- On the way: launching the running macOS app again opens Settings (the script in the VM needed a way in, and the menu-bar icon can be hidden). `build-windows.ps1` fails in a repository without an `origin` remote. Cmd+Q does nothing while a Settings sheet is open (same cause as the restart defect, on the base).
+
+---
+
 ## After v1.6.0 — the dictionary work checked end to end and merged
 
 - End-to-end passes from `960a34f`. macOS VM: plain, Thai, Spanish, French and Hebrew all passed. Windows VM: `-Spell`, `-Thai` and `-Spanish` passed; plain and `-French` each failed two scenarios while the macOS VM ran its passes next to them ("keys typed during a fix land in the new layout", "enter: word above the new line is fixed"; "é on the 2 key is fixed" and its undo) and passed when repeated alone. Whether the two French scenarios depend on timing was not established.

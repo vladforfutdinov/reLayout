@@ -27,7 +27,7 @@ func warmSpellCheckers(_ words: [(lang: String, word: String)]) {
 /// A layout language's system dictionary: there, installable (the Basic typing feature
 /// `tag`), or not offered by Windows.
 enum DictionaryState: Equatable {
-    case installed
+    case installed(answers: Bool?)   // whether the checker auto-correct uses refuses a non-word; nil: not asked
     case missing(tag: String)
     case none
     case unknown   // the spell thread did not answer
@@ -35,13 +35,20 @@ enum DictionaryState: Equatable {
 
 /// One row per language of the installed layouts, in their order.
 /// Slow (asks the spell thread): not for the keyboard hook.
-func dictionaryStates(_ layouts: [WinLayout]) -> [(name: String, state: DictionaryState)] {
+/// `askRunning` also asks the checker auto-correct uses whether it refuses a non-word.
+func dictionaryStates(_ layouts: [WinLayout], askRunning: Bool = false) -> [(name: String, state: DictionaryState)] {
+    let words = askRunning ? spellWarmUp(layouts) : []
+    warmSpellCheckers(words)   // a first load outlasts the check's time limit
     var seen = Set<String>(), rows: [(name: String, state: DictionaryState)] = []
     for l in layouts {
         guard let code = l.languageCode, seen.insert(code).inserted else { continue }
         let has = code.withCString(encodedAs: UTF16.self) { relayout_spell_installed($0) }
         let tag = l.localeName().flatMap(windowsBasicTypingTag)
-        rows.append((l.displayName, has == 1 ? .installed : has < 0 ? .unknown : tag.map { .missing(tag: $0) } ?? .none))
+        var answers: Bool?
+        if has == 1, let w = words.first(where: { $0.lang == code }) {
+            answers = isWord(w.word, code).map { !$0 }
+        }
+        rows.append((l.displayName, has == 1 ? .installed(answers: answers) : has < 0 ? .unknown : tag.map { .missing(tag: $0) } ?? .none))
     }
     return rows
 }

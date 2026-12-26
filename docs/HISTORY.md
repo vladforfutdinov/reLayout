@@ -4,6 +4,13 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.6.0 — docs and the landing page brought up to the dictionary work
+
+- Docs audited against the code at `37ceeea` by a separate reviewer and fixed (`a4c9118`, merged `9891aef`). README's Privacy now names the system spell checker and the Windows Update download behind Install; the dictionary option is no longer called experimental; a script without a trigram model is converted by the dictionary's vote only, not left alone; Windows asks every dictionary it can open, and "Not answering" is shown but not required; reopening the app opens Settings on macOS only. The maps got `Core/Dictionaries.swift`, `WinSpell.swift`, `WinDictionaries.swift`, the Hebrew e2e pass and `-Spell`; BACKLOG's Windows-dictionary item is cut to what is left.
+- Landing (`gh-pages`, `29abe1c`, local only, to be pushed with the release): on-device models for 32 languages and the system dictionaries' vote, left Shift as the default on both systems, left and right modifier keys apart.
+- Not done: `docs/ADR.md` is 9858 characters and the project map's `manage_adr` refuses over 8000, so the map's copy is stale.
+- Seen on the way, left alone: the "Between similar layouts" tooltip promises "yeit" → "zeit", and the reviewer's run of Core with the shipped en/de models left "yeit" alone and turned "zeit" typed on ABC into "yeit" (code unchanged since v1.6.0; not reproduced a second time). `scripts/trigram/layouts.swift` says it matches an id substring and matches whole ids.
+
 ## After v1.6.0 — the dictionaries window says what the program can use; a restart button on macOS
 
 - Owner's ask: show what the system has and what the program sees and can use, check the install flow again, and add a restart button if a restart is really needed. Measured on macOS 27.3 with a probe: a process started before a Hunspell pair appears in `~/Library/Spelling` does not list it 36 s later, a process started after lists it at once. So macOS gets a Dictionaries sheet (engine `dictionaryCheck`: in use, not answering, needs a restart, none) with a Restart reLayout button shown only for the third state; Windows needs no restart, its window resets the checkers at opening and says "In use" or "Not answering" for an installed dictionary.

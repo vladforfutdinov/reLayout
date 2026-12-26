@@ -4,7 +4,7 @@
 
 ## Context
 
-reLayout is a keyboard-driven "retype the selection in the correct layout" utility (Punto/Caramba-style): a macOS menu-bar app (`macos/main.swift`, ~169K) and a Windows tray-app port (`windows/*.swift`), sharing one conversion engine (`Core/Engine.swift`, `ReLayoutCore`) built/tested cross-platform via SwiftPM (`Package.swift`, `core.yml`). v1.6.0; released via Homebrew cask and signed/notarized GitHub releases (`RELEASING.md`, `scripts/`). Past decisions/fixes: `docs/HISTORY.md`.
+reLayout is a keyboard-driven "retype the selection in the correct layout" utility (Punto/Caramba-style): a macOS menu-bar app (`macos/main.swift`) and a Windows tray-app port (`windows/*.swift`), sharing one conversion engine (`Core/Engine.swift`, `ReLayoutCore`) built/tested cross-platform via SwiftPM (`Package.swift`, `core.yml`). v1.6.0; released via Homebrew cask and signed/notarized GitHub releases (`RELEASING.md`, `scripts/`). Past decisions/fixes: `docs/HISTORY.md`.
 
 ## Decisions
 
@@ -28,7 +28,8 @@ reLayout is a keyboard-driven "retype the selection in the correct layout" utili
 |---|---|---|
 | `Core/Engine.swift` | Conversion engine: tokenize, transliteration | `convertWrong`, `tokenize`, `convertScriptRuns` |
 | `Core/Script.swift` | Writing systems: `Script`, Unicode range table, a layout's and a word's script | `scriptOf`, `letterScript`, `wordScript`, `layoutScript` |
-| `Core/Auto.swift` | Auto-mode decision, `AutoRun` typed-word state machine, hotkey layout choice | `decideAutoTarget`, `AutoRun`, `planRetype`, `fixMixedWord` |
+| `Core/Auto.swift` | Auto-mode decision, `AutoRun` typed-word state machine, hotkey layout choice | `decideAutoTarget`, `spellCheckedTarget`, `AutoRun`, `planRetype`, `fixMixedWord` |
+| `Core/Dictionaries.swift` | System dictionaries: Windows "Basic typing" tags, install command and outcome, what the Dictionaries window says | `windowsBasicTypingTag`, `dictionaryCheck` |
 | `Core/Learned.swift` | Full auto decision chain, learned-verdict rules | `autoDecision`, `LearnedWords` |
 | `Core/Boundary.swift` | Word-boundary step, the Enter fix, which keys arm learning by revert | `evaluateBoundary`, `enterFixPlan`, `mayEditText` |
 | `Core/Retype.swift` | Where the hotkey's text comes from | `retypeSource` |
@@ -45,6 +46,7 @@ reLayout is a keyboard-driven "retype the selection in the correct layout" utili
 | `windows/WinSettings.swift` | Settings dialog; hotkey apply | `settingsWndProc`, `buildControls` |
 | `windows/WinPrefs.swift`, `WinLayout.swift` | Prefs persistence (`loadHotkey`); layout enumeration | `loadHotkey` |
 | `windows/WinAuto.swift` | Windows auto-mode: feeds keystrokes to `AutoRun`, performs the fix | — |
+| `windows/WinSpell.swift`, `WinDictionaries.swift` | System spell checker, dictionary install; Dictionaries window | `isWord`, `dictionaryStates`, `openDictionaries` |
 | `windows/WinUIA.swift` | UI Automation selection read | — |
 | `windows/WinUpdate.swift` | Update check | — |
 | `windows/main.swift` | Windows entry point / message loop | `main` |

@@ -2422,6 +2422,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         NSSpellChecker.shared.checkSpelling(of: word, startingAt: 0, language: id, wrap: false,
                                             inSpellDocumentWithTag: 0, wordCount: nil).location != NSNotFound
     }
+    private var lastAutoKey = Date()
+    /// The system unloads idle dictionaries, and the first word after that waits for them
+    /// inside the key tap: the first key after a pause reloads them while the word is typed.
+    /// Wall clock, so that sleep counts as a pause.
+    private func warmSpellCheckerAfterIdle() {
+        let idle = -lastAutoKey.timeIntervalSinceNow
+        lastAutoKey = Date()
+        if idle > 300 { warmSpellChecker() }
+    }
     /// Has the system load the dictionaries auto-correct will ask, off the main thread: else
     /// the first word waits for them inside the key tap.
     /// A dictionary is asked only after it has refused its non-word.
@@ -2726,6 +2735,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         // the new word, not revert the old fix. The undo hotkey itself is a
         // modifier/Cmd-combo (filtered above), so it never reaches here.
         endUndoWindow()
+        warmSpellCheckerAfterIdle()
         dbg("feed \(s.debugDescription) buf=\(autoRun.word.debugDescription) "
             + "app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")")
         let cur = Layout.enabledList().first { $0.id == currentSourceID() }

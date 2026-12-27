@@ -4,6 +4,13 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.6.0 — dictionaries warmed again after a pause (macOS)
+
+- Measured on the dev build's log of 2026-12-23…27, 18 auto fixes: a word left alone is decided in about 2 ms, a fix with a loaded dictionary in 10–60 ms, and the first fix after a night in 590 and 718 ms, all of it inside the spell check. The warm-up ran only at launch, on a change of the layout set and on a mode switch.
+- `31eaed8`: the first key after 5 minutes without typing starts the warm-up in the background; the pause is taken from the wall clock so that sleep counts. The 5 minutes are a guess: when the system unloads a dictionary was not looked up.
+- Not verified: that the warm-up non-word wakes the service fully (the next morning's first fix in the log will show). Windows was neither measured nor changed.
+- Seen in the same log, left as it is by the owner's word: an arrow key resets the typed word, so a word left with an arrow before its space is not converted.
+
 ## After v1.6.0 — docs and the landing page brought up to the dictionary work
 
 - Docs audited against the code at `37ceeea` by a separate reviewer and fixed (`a4c9118`, merged `9891aef`). README's Privacy now names the system spell checker and the Windows Update download behind Install; the dictionary option is no longer called experimental; a script without a trigram model is converted by the dictionary's vote only, not left alone; Windows asks every dictionary it can open, and "Not answering" is shown but not required; reopening the app opens Settings on macOS only. The maps got `Core/Dictionaries.swift`, `WinSpell.swift`, `WinDictionaries.swift`, the Hebrew e2e pass and `-Spell`; BACKLOG's Windows-dictionary item is cut to what is left.

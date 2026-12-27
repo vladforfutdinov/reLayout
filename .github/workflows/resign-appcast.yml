@@ -10,12 +10,6 @@ on:
       version:
         description: 'Release tag to re-sign, e.g. v1.3.8'
         required: true
-      key:
-        description: 'Which private key signs: current (SPARKLE_ED_PRIVATE_KEY) or next (SPARKLE_ED_PRIVATE_KEY_NEXT)'
-        required: true
-        default: current
-        type: choice
-        options: [current, next]
 
 permissions: {}
 
@@ -34,7 +28,7 @@ jobs:
       - name: Sign the release zip and patch appcast.xml
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SPARKLE_ED_PRIVATE_KEY: ${{ inputs.key == 'next' && secrets.SPARKLE_ED_PRIVATE_KEY_NEXT || secrets.SPARKLE_ED_PRIVATE_KEY }}
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY_NEXT }}
           TAG: ${{ inputs.version }}
         run: |
           set -euo pipefail

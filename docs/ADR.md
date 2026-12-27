@@ -63,6 +63,7 @@ reLayout is a keyboard-driven "retype the selection in the correct layout" utili
 
 ## Conventions
 
+- ADR records the current accepted state only: no dates, no "Resolved" markers, no narrative — chronicle lives in git log and `docs/HISTORY.md`. A closed open question is folded into the relevant Decision or Hotspot as "Accepted: … Revisit trigger: <event>", and Open questions becomes "None."
 - Tests: `swift test` runs `ReLayoutCoreTests` on both OSes via `core.yml`; macOS-only behavior via `macos/tests.swift` (`scripts/run-tests.sh`).
 - History: `docs/HISTORY.md` is append-only, one block per coherent unit of work, newest on top; day-to-day state lives in `docs/SNAPSHOT.md` instead.
 - Releases: tag-triggered (`build.yml`), process in `RELEASING.md`; notes go under `docs/release-notes/` before tagging.

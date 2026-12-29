@@ -44,7 +44,7 @@
 "settings.dict.silent" = "Не отвечает";
 "settings.dict.needsRestart" = "Нужен перезапуск";
 "settings.dict.noneMac" = "Нет словаря";
-"settings.dict.hint.mac" = "Словари, которыми пользуется опция. Чтобы добавить словарь, положите его файлы Hunspell (.aff и .dic) в ~/Library/Spelling и перезапустите reLayout.";
+"settings.dict.hint.mac" = "Словари, которыми пользуется опция. Чтобы добавить словарь, положите его файлы Hunspell (названные по коду языка: ka.aff, ka.dic) в ~/Library/Spelling и перезапустите reLayout.";
 "settings.dict.relaunch" = "Перезапустить reLayout";
 "settings.autoCorrectUnavailable" = "Нужны раскладки разных письменностей, например английская и кириллическая. Раскладки одной письменности (%@) надёжно не различить: пользуйтесь горячей клавишей.";
 

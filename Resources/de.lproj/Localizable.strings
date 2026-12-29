@@ -44,7 +44,7 @@
 "settings.dict.silent" = "Antwortet nicht";
 "settings.dict.needsRestart" = "Neustart nötig";
 "settings.dict.noneMac" = "Kein Wörterbuch";
-"settings.dict.hint.mac" = "Wörterbücher, die die Option nutzt. Zum Hinzufügen die Hunspell-Dateien (.aff und .dic) in ~/Library/Spelling legen und reLayout neu starten.";
+"settings.dict.hint.mac" = "Wörterbücher, die die Option nutzt. Zum Hinzufügen die Hunspell-Dateien (nach Sprachcode benannt: ka.aff, ka.dic) in ~/Library/Spelling legen und reLayout neu starten.";
 "settings.dict.relaunch" = "reLayout neu starten";
 "settings.autoCorrectUnavailable" = "Braucht Layouts verschiedener Schriften, z. B. Englisch und ein kyrillisches. Layouts einer Schrift (%@) lassen sich nicht zuverlässig unterscheiden: Nutzen Sie den Hotkey.";
 

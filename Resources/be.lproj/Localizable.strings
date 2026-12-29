@@ -44,7 +44,7 @@
 "settings.dict.silent" = "Не адказвае";
 "settings.dict.needsRestart" = "Патрэбны перазапуск";
 "settings.dict.noneMac" = "Няма слоўніка";
-"settings.dict.hint.mac" = "Слоўнікі, якімі карыстаецца опцыя. Каб дадаць слоўнік, пакладзіце яго файлы Hunspell (.aff і .dic) у ~/Library/Spelling і перазапусціце reLayout.";
+"settings.dict.hint.mac" = "Слоўнікі, якімі карыстаецца опцыя. Каб дадаць слоўнік, пакладзіце яго файлы Hunspell (названыя па кодзе мовы: ka.aff, ka.dic) у ~/Library/Spelling і перазапусціце reLayout.";
 "settings.dict.relaunch" = "Перазапусціць reLayout";
 "settings.autoCorrectUnavailable" = "Патрэбны раскладкі розных пісьменнасцей, напрыклад англійская і кірылічная. Раскладкі адной пісьменнасці (%@) надзейна не адрозніць: карыстайцеся гарачай клавішай.";
 

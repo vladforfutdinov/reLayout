@@ -49,6 +49,19 @@ Which languages judge a word typed on a layout is a constant: the layout's own l
 - Verdict for now: the settings get heavier than the problem; nothing is built. Before a setting, adding one pair to the table is cheaper.
 - Loose end inside the table: `decideAutoTarget` scores the result with the first common language of the target's script only (`scriptCommonLanguages[t.script]?.first`), not with all of them.
 
+## Windows: Hunspell dictionaries in place of the system ones
+
+Not started; the system dictionaries stay (owner, 2026-12-29). Kept as the way out if the system spell checker keeps failing.
+
+- The idea: on Windows read the same Hunspell `.aff`/`.dic` files macOS takes from `~/Library/Spelling`, with the Hunspell library built into the port. One source of dictionaries, not two: either the system's or Hunspell's.
+- Measured 2026-12-29 with Hunspell 1.7.6 and the LibreOffice `uk_UA` and `ru_RU` dictionaries, on the 6000 most frequent words of the ru and uk lists, against the system checker (on Windows through `relayout_spell_check`, the port's own path):
+  - Time per word, median. macOS: Hunspell 4 and 1 µs (uk, ru), `NSSpellChecker` 160 and 133 µs. Windows VM: Hunspell 11 and 3 µs, system 41 and 34 µs; the slowest 1 % is 0.1 and 0.02 ms against 10.8 and 1.3 ms.
+  - Words known, ru: Hunspell 93.4 %, macOS 93.9 %, Windows 94.0 %; both agree on 99 % of the list. uk: 64.8 %, 65.6 %, 60.5 % (the uk list comes from subtitles and is full of Russian words).
+  - On the uk list the Windows system checker gave no answer 373 times of 6000, on ru never. Cause not looked into.
+  - Cost of Hunspell: loading a dictionary takes 197 and 46 ms on the Mac, 1643 and 120 ms in the Windows VM; memory +25 and +10 MB; the whole measuring program is 0.87 MB.
+- What it costs beyond speed: the system dictionaries are there for most users or come with one Install click, while with Hunspell every user finds and adds the files for every language, and the option works for nobody out of the box. A C++ dependency in the Windows build and installer. A folder of our own for the files. Hunspell's README names an LGPL/GPL/MPL tri-licence; whether that suits reLayout is not decided.
+- Not measured: Hunspell inside the app, languages other than uk and ru.
+
 ## Windows: check the typed word against the field before erasing it
 
 The hotkey's typed word is what the hook saw, not what the field took. A classic edit control that checks Thai sequences drops some keys (a mark with no consonant under it), so the two differ; for now Windows refuses a typed word that holds a script's own mark (`hasScriptMark`, defined in `Core/Engine.swift`, called in `windows/main.swift`), which also refuses valid Thai words such as `ต่อ`.

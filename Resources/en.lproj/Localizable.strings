@@ -44,8 +44,13 @@
 "settings.dict.silent" = "Not answering";
 "settings.dict.needsRestart" = "Needs a restart";
 "settings.dict.noneMac" = "No dictionary";
-"settings.dict.hint.mac" = "Dictionaries the option uses. To add one, put its Hunspell files (named by language code: ka.aff, ka.dic) into ~/Library/Spelling and restart reLayout.";
+"settings.dict.hint.mac" = "Dictionaries the option uses. Add takes a dictionary’s Hunspell files (.aff and .dic); reLayout uses it after a restart.";
 "settings.dict.relaunch" = "Restart reLayout";
+"settings.dict.source" = "Where to get dictionaries";
+"settings.dict.add" = "Add…";
+"settings.dict.addFailed" = "Couldn’t add the dictionary.";
+"settings.dict.addPair" = "It takes two files side by side, .aff and .dic.";
+"settings.dict.addExists" = "~/Library/Spelling already has %@. Remove it and add again.";
 "settings.autoCorrectUnavailable" = "Needs layouts of different scripts, e.g. English and a Cyrillic one. Layouts of one script (%@) can’t be told apart reliably: use the hotkey.";
 
 // per-app features (stored as exception lists)

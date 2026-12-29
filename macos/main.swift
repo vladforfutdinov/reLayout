@@ -792,6 +792,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     private var dictWindow: NSWindow?
     private weak var dictRows: NSStackView?
     private weak var dictRelaunchBtn: NSButton?
+    private var dictShown = ""
     private var dictTimer: Timer?
     private weak var learnedLabel: NSTextField?
     private weak var learnedViewBtn: NSButton?
@@ -1992,11 +1993,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         }
     }
 
+    @objc private func dictSource() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/LibreOffice/dictionaries")!)
+    }
     @objc private func dictDone() {
         (dictWindow as? SettingsWindow)?.dismiss()
     }
 
-    private func dictionaryRows() -> [(name: String, check: DictionaryCheck)] {
+    private func dictionaryRows() -> [(lang: String, name: String, check: DictionaryCheck)] {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: NSHomeDirectory() + "/Library/Spelling")) ?? []
         let onDisk = hunspellDictionaryLanguages(files: files)
         let locale = Locale(identifier: Loc.override ?? Locale.preferredLanguages.first ?? "en")
@@ -2004,7 +2008,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         return Layout.enabledList().compactMap(\.languageCode).filter { listed.insert($0).inserted }.map { lang in
             let id = spellLanguages[lang]
             let raw = locale.localizedString(forLanguageCode: lang) ?? lang
-            return (raw.prefix(1).localizedUppercase + raw.dropFirst(),
+            return (lang, raw.prefix(1).localizedUppercase + raw.dropFirst(),
                     dictionaryCheck(inSystem: id != nil || onDisk.contains(lang), seen: id != nil,
                                     answers: id.map(spellAnswering.contains) ?? false))
         }
@@ -2012,6 +2016,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
 
     private func reloadDictionaryRows() {
         let rows = dictionaryRows()
+        // The sheet is checked again every 2 s: rows rebuilt then would take the focus off Add.
+        let shown = rows.map { "\($0.lang) \($0.name) \($0.check)" }.joined(separator: "|") + " \(autoSpell)"
+        guard shown != dictShown else { return }
+        dictShown = shown
         dictRows?.setViews(rows.map { row in
             let name = NSTextField(labelWithString: row.name)
             let key: String
@@ -2027,9 +2035,55 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             gap.setContentHuggingPriority(.init(1), for: .horizontal)
             let line = NSStackView(views: [name, gap, state])
             line.orientation = .horizontal
+            if row.check == .missing, hunspellFileNames(language: row.lang) != nil {
+                let add = NSButton(title: L("settings.dict.add"), target: self, action: #selector(addDictionary(_:)))
+                add.bezelStyle = .rounded; add.controlSize = .small
+                add.identifier = NSUserInterfaceItemIdentifier(row.lang)
+                line.insertView(add, at: 1, in: .leading)
+            }
             return line
         }, in: .top)
         dictRelaunchBtn?.isHidden = !rows.contains { $0.check == .restart }
+    }
+
+    /// Copies the Hunspell pair the user picks into ~/Library/Spelling under the row's
+    /// language code. Nothing there is replaced.
+    @objc private func addDictionary(_ sender: NSButton) {
+        guard let names = hunspellFileNames(language: sender.identifier?.rawValue ?? "") else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = ["aff", "dic"].compactMap { UTType(filenameExtension: $0) }
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let picked = panel.url else { return }
+        let fm = FileManager.default
+        let dir = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Spelling", isDirectory: true)
+        var problem: String?
+        // A link is followed, so that the copy is the dictionary and not a link to it.
+        let from = hunspellPair(picked: picked.path).map {
+            (aff: URL(fileURLWithPath: $0.aff).resolvingSymlinksInPath(), dic: URL(fileURLWithPath: $0.dic).resolvingSymlinksInPath())
+        }
+        let aff = dir.appendingPathComponent(names.aff), dic = dir.appendingPathComponent(names.dic)
+        if let inTheWay = [aff, dic].first(where: { fm.fileExists(atPath: $0.path) }) {
+            problem = String(format: L("settings.dict.addExists"), inTheWay.lastPathComponent)
+        } else if let from, fm.fileExists(atPath: from.aff.path), fm.fileExists(atPath: from.dic.path) {
+            do {
+                try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                try fm.copyItem(at: from.aff, to: aff)
+                do { try fm.copyItem(at: from.dic, to: dic) } catch {
+                    try? fm.removeItem(at: aff)   // half a pair is not a dictionary
+                    throw error
+                }
+            } catch { problem = error.localizedDescription }
+        } else {
+            problem = L("settings.dict.addPair")
+        }
+        if let problem {
+            let a = NSAlert()
+            a.messageText = L("settings.dict.addFailed")
+            a.informativeText = problem
+            a.runModal()
+        }
+        reloadDictionaryRows()
     }
 
     private func checkDictionaries() {
@@ -2075,7 +2129,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
         let bar = NSStackView(views: [relaunch, gap, btn("settings.exc.done", #selector(dictDone))])
         bar.orientation = .horizontal; bar.spacing = 8
-        let content = NSStackView(views: [hint, rows, bar])
+        let content = NSStackView(views: [hint, btn("settings.dict.source", #selector(dictSource)), rows, bar])
         content.orientation = .vertical; content.alignment = .leading; content.spacing = 12
         content.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         w.contentView = content
@@ -2085,7 +2139,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             rows.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -32),
             bar.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -32),
         ])
-        dictWindow = w; dictRows = rows; dictRelaunchBtn = relaunch
+        dictWindow = w; dictRows = rows; dictRelaunchBtn = relaunch; dictShown = ""
         return w
     }
 

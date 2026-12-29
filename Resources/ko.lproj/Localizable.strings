@@ -44,8 +44,13 @@
 "settings.dict.silent" = "응답 없음";
 "settings.dict.needsRestart" = "재시작 필요";
 "settings.dict.noneMac" = "사전 없음";
-"settings.dict.hint.mac" = "이 옵션이 사용하는 사전입니다. 추가하려면 Hunspell 파일(언어 코드로 이름 지정: ka.aff, ka.dic)을 ~/Library/Spelling에 넣고 reLayout을 재시작하세요.";
+"settings.dict.hint.mac" = "이 옵션이 사용하는 사전입니다. ‘추가’로 Hunspell 파일(.aff, .dic)을 고르면 reLayout을 재시작한 뒤 사용됩니다.";
 "settings.dict.relaunch" = "reLayout 재시작";
+"settings.dict.source" = "사전을 구할 곳";
+"settings.dict.add" = "추가…";
+"settings.dict.addFailed" = "사전을 추가하지 못했습니다.";
+"settings.dict.addPair" = ".aff와 .dic 두 파일이 같은 위치에 있어야 합니다.";
+"settings.dict.addExists" = "~/Library/Spelling에 이미 %@이(가) 있습니다. 삭제한 뒤 다시 추가하세요.";
 "settings.autoCorrectUnavailable" = "문자 체계가 다른 배열이 필요합니다(예: 영어와 키릴 문자). 같은 문자 체계의 배열(%@)은 확실하게 구분할 수 없으니 단축키를 사용하세요.";
 
 // per-app features (stored as exception lists)

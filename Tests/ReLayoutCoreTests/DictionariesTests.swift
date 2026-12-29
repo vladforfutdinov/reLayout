@@ -86,4 +86,23 @@ final class DictionariesTests: XCTestCase {
         XCTAssertEqual(hunspellDictionaryLanguages(files: ["KA.dic", "KA.aff", "x.dic", "x.aff", "words.dic", "words.aff", "к.dic", "к.aff"]),
                        ["ka"])
     }
+
+    func testPickedHunspellFileNamesItsPair() {
+        XCTAssertEqual(hunspellPair(picked: "/d/uk_UA.dic").map { [$0.aff, $0.dic] }, ["/d/uk_UA.aff", "/d/uk_UA.dic"])
+        XCTAssertEqual(hunspellPair(picked: "/d/ka.aff").map { [$0.aff, $0.dic] }, ["/d/ka.aff", "/d/ka.dic"])
+        XCTAssertEqual(hunspellPair(picked: "/d/KA.AFF").map { [$0.aff, $0.dic] }, ["/d/KA.AFF", "/d/KA.DIC"])
+        XCTAssertNil(hunspellPair(picked: "/d/ka.oxt"))
+        XCTAssertNil(hunspellPair(picked: "/d/.dic"))
+        XCTAssertNil(hunspellPair(picked: ".aff"))
+    }
+
+    func testSpellingFolderNamesAreTheLanguageCode() {
+        XCTAssertEqual(hunspellFileNames(language: "UK").map { [$0.aff, $0.dic] }, ["uk.aff", "uk.dic"])
+        XCTAssertEqual(hunspellFileNames(language: "haw").map { [$0.aff, $0.dic] }, ["haw.aff", "haw.dic"])
+        // The names become a path: nothing but a bare code passes.
+        for bad in ["", "k", "zh-Hans", "../x", "ka/", "k.", "ukr1", "уk"] { XCTAssertNil(hunspellFileNames(language: bad), bad) }
+        // A copy made under these names is read back as that language.
+        let names = hunspellFileNames(language: "ka")!
+        XCTAssertEqual(hunspellDictionaryLanguages(files: [names.aff, names.dic]), ["ka"])
+    }
 }

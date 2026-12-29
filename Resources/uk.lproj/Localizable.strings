@@ -44,8 +44,13 @@
 "settings.dict.silent" = "Не відповідає";
 "settings.dict.needsRestart" = "Потрібен перезапуск";
 "settings.dict.noneMac" = "Немає словника";
-"settings.dict.hint.mac" = "Словники, якими користується опція. Щоб додати словник, покладіть його файли Hunspell (названі за кодом мови: ka.aff, ka.dic) у ~/Library/Spelling і перезапустіть reLayout.";
+"settings.dict.hint.mac" = "Словники, якими користується опція. «Додати» бере файли Hunspell (.aff і .dic); словник запрацює після перезапуску reLayout.";
 "settings.dict.relaunch" = "Перезапустити reLayout";
+"settings.dict.source" = "Де взяти словники";
+"settings.dict.add" = "Додати…";
+"settings.dict.addFailed" = "Не вдалося додати словник.";
+"settings.dict.addPair" = "Потрібні два файли поруч: .aff і .dic.";
+"settings.dict.addExists" = "У ~/Library/Spelling уже є %@. Видаліть його й додайте знову.";
 "settings.autoCorrectUnavailable" = "Потрібні розкладки різних писемностей, наприклад англійська та кирилична. Розкладки однієї писемності (%@) надійно не розрізнити: користуйтеся гарячою клавішею.";
 
 // per-app features (stored as exception lists)

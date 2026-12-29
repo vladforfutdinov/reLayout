@@ -44,8 +44,13 @@
 "settings.dict.silent" = "Antwortet nicht";
 "settings.dict.needsRestart" = "Neustart nötig";
 "settings.dict.noneMac" = "Kein Wörterbuch";
-"settings.dict.hint.mac" = "Wörterbücher, die die Option nutzt. Zum Hinzufügen die Hunspell-Dateien (nach Sprachcode benannt: ka.aff, ka.dic) in ~/Library/Spelling legen und reLayout neu starten.";
+"settings.dict.hint.mac" = "Wörterbücher, die die Option nutzt. „Hinzufügen“ nimmt die Hunspell-Dateien (.aff und .dic); reLayout nutzt das Wörterbuch nach einem Neustart.";
 "settings.dict.relaunch" = "reLayout neu starten";
+"settings.dict.source" = "Wörterbücher finden";
+"settings.dict.add" = "Hinzufügen…";
+"settings.dict.addFailed" = "Das Wörterbuch konnte nicht hinzugefügt werden.";
+"settings.dict.addPair" = "Es braucht zwei Dateien nebeneinander: .aff und .dic.";
+"settings.dict.addExists" = "In ~/Library/Spelling liegt bereits %@. Entfernen und erneut hinzufügen.";
 "settings.autoCorrectUnavailable" = "Braucht Layouts verschiedener Schriften, z. B. Englisch und ein kyrillisches. Layouts einer Schrift (%@) lassen sich nicht zuverlässig unterscheiden: Nutzen Sie den Hotkey.";
 
 // per-app features (stored as exception lists)

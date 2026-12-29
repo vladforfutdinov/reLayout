@@ -91,3 +91,26 @@ public func hunspellDictionaryLanguages(files: [String]) -> Set<String> {
     }
     return langs
 }
+
+/// The two files of a Hunspell dictionary, from the path of the one that was picked:
+/// `/d/uk_UA.dic` gives itself and `/d/uk_UA.aff`, the other one in the picked one's
+/// letter case. Nil when it is neither.
+public func hunspellPair(picked path: String) -> (aff: String, dic: String)? {
+    let ext = String(path.suffix(4)), stem = String(path.dropLast(4))
+    guard !stem.isEmpty, !stem.hasSuffix("/") else { return nil }
+    let upper = ext == ext.uppercased()
+    switch ext.lowercased() {
+    case ".aff": return (path, stem + (upper ? ".DIC" : ".dic"))
+    case ".dic": return (stem + (upper ? ".AFF" : ".aff"), path)
+    default: return nil
+    }
+}
+
+/// The file names a dictionary of `language` goes by in the user's spelling folder:
+/// its code alone, which is how `hunspellDictionaryLanguages` reads it back. Nil unless
+/// the code is two or three ASCII letters: the names become a path.
+public func hunspellFileNames(language: String) -> (aff: String, dic: String)? {
+    let code = language.lowercased()
+    guard (2...3).contains(code.count), code.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
+    return (code + ".aff", code + ".dic")
+}

@@ -44,8 +44,13 @@
 "settings.dict.silent" = "ไม่ตอบสนอง";
 "settings.dict.needsRestart" = "ต้องเริ่มใหม่";
 "settings.dict.noneMac" = "ไม่มีพจนานุกรม";
-"settings.dict.hint.mac" = "พจนานุกรมที่ตัวเลือกนี้ใช้ หากต้องการเพิ่ม ให้วางไฟล์ Hunspell (ตั้งชื่อตามรหัสภาษา: ka.aff, ka.dic) ไว้ใน ~/Library/Spelling แล้วเริ่ม reLayout ใหม่";
+"settings.dict.hint.mac" = "พจนานุกรมที่ตัวเลือกนี้ใช้ “เพิ่ม” รับไฟล์ Hunspell (.aff และ .dic) และ reLayout จะใช้หลังเริ่มใหม่";
 "settings.dict.relaunch" = "เริ่ม reLayout ใหม่";
+"settings.dict.source" = "หาพจนานุกรมได้ที่ไหน";
+"settings.dict.add" = "เพิ่ม…";
+"settings.dict.addFailed" = "เพิ่มพจนานุกรมไม่ได้";
+"settings.dict.addPair" = "ต้องมีไฟล์สองไฟล์อยู่ด้วยกัน: .aff และ .dic";
+"settings.dict.addExists" = "~/Library/Spelling มี %@ อยู่แล้ว ลบออกแล้วเพิ่มอีกครั้ง";
 "settings.autoCorrectUnavailable" = "ต้องมีเลย์เอาต์ของระบบอักษรต่างกัน เช่น อังกฤษกับซีริลลิก เลย์เอาต์ของระบบอักษรเดียวกัน (%@) แยกไม่ได้อย่างแน่นอน: ใช้ปุ่มลัดแทน";
 
 // per-app features (stored as exception lists)

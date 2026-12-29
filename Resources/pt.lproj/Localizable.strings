@@ -44,8 +44,13 @@
 "settings.dict.silent" = "Não responde";
 "settings.dict.needsRestart" = "Requer reinício";
 "settings.dict.noneMac" = "Sem dicionário";
-"settings.dict.hint.mac" = "Dicionários que a opção usa. Para adicionar um, coloque os arquivos Hunspell (com o código do idioma como nome: ka.aff, ka.dic) em ~/Library/Spelling e reinicie o reLayout.";
+"settings.dict.hint.mac" = "Dicionários que a opção usa. “Adicionar” recebe os arquivos Hunspell (.aff e .dic); o reLayout o usa após reiniciar.";
 "settings.dict.relaunch" = "Reiniciar o reLayout";
+"settings.dict.source" = "Onde obter dicionários";
+"settings.dict.add" = "Adicionar…";
+"settings.dict.addFailed" = "Não foi possível adicionar o dicionário.";
+"settings.dict.addPair" = "São necessários dois arquivos lado a lado: .aff e .dic.";
+"settings.dict.addExists" = "~/Library/Spelling já tem %@. Remova-o e adicione novamente.";
 "settings.autoCorrectUnavailable" = "Precisa de disposições de escritas diferentes, p. ex. inglesa e uma cirílica. Disposições de uma mesma escrita (%@) não se distinguem com segurança: use o atalho.";
 
 // per-app features (stored as exception lists)

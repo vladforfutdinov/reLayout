@@ -26,18 +26,23 @@ public func evaluateBoundary<L: AutoLayout>(
     word: String, trail: String, cur: L, enabled: [L],
     run: inout AutoRun, edits: inout EditLearning<L>, learned: inout LearnedWords, chainTarget: inout L?,
     excluded: () -> Bool,
-    decide: (_ word: String, _ strokes: [KeyStroke?], _ verdict: @escaping (String) -> LearnedVerdict?) -> AutoDecision<L>?
+    decide: (_ word: String, _ strokes: [KeyStroke?], _ verdict: @escaping (String) -> LearnedVerdict?) -> AutoDecision<L>?,
+    note: ((String) -> Void)? = nil
 ) -> (action: BoundaryAction<L>, lessons: [EditLesson]) {
     let keys = run.ended.count == word.count + trail.count ? run.ended : []
     let wordKeys = Array(keys.prefix(word.count)), trailKeys = Array(keys.dropFirst(word.count))
     // A non-word (a double space) or an excluded place breaks the chain, so a stale
     // short candidate cannot attach across the gap.
-    guard !word.isEmpty, !excluded() else { run.noCandidate(); return (.none, []) }
+    guard !word.isEmpty, !excluded() else {
+        note?(word.isEmpty ? "no word" : "auto-correct is off here")
+        run.noCandidate(); return (.none, [])
+    }
     let lessons = edits.boundary(word, verdict: learned.verdict(learnedKey(word)))
     for lesson in lessons {
         switch lesson {
         case .keep(let key):
             learned.keep.insert(key)
+            note?("typed again after a correction was undone: kept from now on")
             run.noCandidate()
             return (.none, lessons)
         case .dropKeep(let key):
@@ -53,6 +58,7 @@ public func evaluateBoundary<L: AutoLayout>(
         // "nf ot [fktgf") rides along with its reading in the chain's layout.
         // A number is not a word of the chain, though "20" is "éà" on AZERTY; nor is "2-0" or "2г".
         if wordBody(word) <= 2, !word.contains(where: \.isNumber), run.previous != nil, let t = chainTarget {
+            note?("short word in a chain: converts with it if the next word does")
             run.bridge(raw: word + trail, out: transliterate(word + trail, from: cur, to: t, strokes: keys))
         } else {
             run.noCandidate()
@@ -61,7 +67,7 @@ public func evaluateBoundary<L: AutoLayout>(
     }
     chainTarget = d.target
     if d.out == word {
-        guard wordBody(word) >= 3 else { return (.none, lessons) }
+        guard wordBody(word) >= 3 else { note?("only the layout is wrong, under 3 letters: left"); return (.none, lessons) }
         run.noCandidate()
         return (.switchLayout(d.target), lessons)
     }
@@ -69,7 +75,7 @@ public func evaluateBoundary<L: AutoLayout>(
     // The short-word rule: a 1-2 letter word waits for a neighbour.
     guard let fix = run.plan(raw: word + trail, out: d.out + outTrail, script: d.target.script,
                              trusted: learned.verdict(learnedKey(word)) == .convert, ambiguous: d.ambiguous)
-    else { return (.none, lessons) }
+    else { note?("short or ambiguous: waits for the next word"); return (.none, lessons) }
     edits.corrected(word, into: d.out, from: cur, to: d.target)
     return (.fix(fix, target: d.target), lessons)
 }

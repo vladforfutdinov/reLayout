@@ -2440,11 +2440,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     // only feeds it the cached models.
     /// - Parameter verdict: the user's verdicts; the stored ones when nil.
     func autoDecide(_ w: String, strokes: [KeyStroke?] = [], cur: Layout, enabled: [Layout],
-                    verdict: ((String) -> LearnedVerdict?)? = nil)
+                    verdict: ((String) -> LearnedVerdict?)? = nil, note: ((String) -> Void)? = nil)
         -> (target: Layout, out: String, ambiguous: Bool)? {
         autoDecision(w, strokes: strokes, cur: cur, enabled: enabled, model: trigram, learned: verdict ?? learnedVerdict,
-                     sameScript: autoSameScript, spell: autoSpell ? isWord : nil)
+                     sameScript: autoSameScript, spell: autoSpell ? isWord : nil, note: note)
     }
+
+    // Trace only: why the current word is left or converted (`decideAutoTarget`'s notes).
+    private var autoWhy: [String] = []
 
     // Trace only: spell calls of the current decision, reset per word.
     private var spellTime = (checks: 0, checkMs: 0.0)
@@ -2928,23 +2931,29 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
         spellTime = (0, 0)
         var words = learned
         let before = words
+        var note: ((String) -> Void)?
+#if DEBUG
+        autoWhy = []
+        note = { self.autoWhy.append($0) }
+#endif
         let (action, lessons) = evaluateBoundary(
             word: word, trail: trail, cur: cur, enabled: enabled,
             run: &autoRun, edits: &edits, learned: &words, chainTarget: &autoChainTarget,
             excluded: { let x = self.isAutoExcluded(); tExcluded = uptimeMs(); return x },
             decide: { w, strokes, verdict in
                 tLearn = uptimeMs()
-                return self.autoDecide(w, strokes: strokes, cur: cur, enabled: enabled, verdict: verdict)
-            })
+                return self.autoDecide(w, strokes: strokes, cur: cur, enabled: enabled, verdict: verdict, note: note)
+            }, note: note)
         if words != before { learned = words; refreshLearnedUI() }
         for lesson in lessons { dbg("learned by edit: \(lesson)") }
         if tLearn > t0 {
             dbg(String(format: "timing: excluded=%.1f learn=%.1f decide=%.1f (spell check %d× %.1f) ms",
                        tExcluded - t0, tLearn - tExcluded, uptimeMs() - tLearn, spellTime.checks, spellTime.checkMs))
         }
+        if !autoWhy.isEmpty { dbg("why: " + autoWhy.joined(separator: "; ")) }
         switch action {
         case .none:
-            dbg("auto: \(word.debugDescription) left (excluded/learned/no candidate/waits)")
+            dbg("auto: \(word.debugDescription) left")
             return false
         case .switchLayout(let target):
             selectLayout(target)

@@ -419,6 +419,27 @@ final class LayoutPairTests: XCTestCase {
         XCTAssertEqual(r?.target.languageCode, "fr")
     }
 
+    // The digit-row readings ("2сщду" is "école") leave notes too, and no text in them.
+    func testDigitRowNotesHoldNoText() {
+        var ru = russianPC, fr = french
+        ru.languageCode = "ru"; fr.languageCode = "fr"
+        func knowing(_ w: String) -> TrigramModel {
+            let chars = Array("^^" + w + "$")
+            return TrigramModel(text: (["floor -5.0"] + (2..<chars.count).map { "\(String(chars[($0 - 2)...$0])) -1.0" }).joined(separator: "\n"))!
+        }
+        for (w, frKnows) in [("2сщду", "école"), ("2ещд", "tol"), ("ещд2", "tol"), ("сщ2", "co")] {
+            let models = ["ru": knowing("привет"), "fr": knowing(frKnows)]
+            for learned in [nil, .convert] as [LearnedVerdict?] {
+                var notes: [String] = []
+                _ = autoDecision(w, cur: ru, enabled: [ru, fr], model: { models[$0] }, learned: { _ in learned },
+                                 sameScript: false, spell: { _, _ in false }) { notes.append($0) }
+                let all = notes.joined(separator: " ")
+                XCTAssertEqual(notes.first, "digits at the edge, read as letters:", w)
+                XCTAssertTrue(all.allSatisfy(\.isASCII) && (frKnows.count < 3 || !all.contains(frKnows)), "\(w): \(all)")
+            }
+        }
+    }
+
     // With English enabled too, its words next to a number are not French ones.
     func testANumberNextToAnEnglishWordStaysANumber() throws {
         let models = try ["ru", "en", "fr"].reduce(into: [String: TrigramModel]()) { m, lang in

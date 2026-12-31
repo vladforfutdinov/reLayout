@@ -10,16 +10,16 @@
 public func autoDecision<L: AutoLayout>(_ w: String, strokes: [KeyStroke?] = [], cur: L, enabled: [L],
                                       model: (String) -> TrigramModel?,
                                       learned: (String) -> LearnedVerdict?, sameScript: Bool,
-                                      spell: SpellCheck?)
+                                      spell: SpellCheck?, note: ((String) -> Void)? = nil)
     -> (target: L, out: String, ambiguous: Bool)? {
     let verdict = learned(learnedKey(w))
     func decide(_ w: String, _ strokes: [KeyStroke?], _ enabled: [L]) -> (target: L, out: String, ambiguous: Bool)? {
         let known: (String) -> LearnedVerdict? = { verdict ?? learned($0) }
         let d = decideAutoTarget(w, cur: cur, enabled: enabled, model: model, learned: known, sameScript: sameScript,
-                                 strokes: strokes)
+                                 strokes: strokes, note: note)
         guard let spell else { return d }
         return spellCheckedTarget(w, cur: cur, enabled: enabled, decided: d, model: model, learned: known,
-                                  isWord: spell, strokes: strokes)
+                                  isWord: spell, strokes: strokes, note: note)
     }
     // Digits at a word's edge are letters on AZERTY ("2сщду" is "école") and digits on the
     // other layouts ("200шеуьы" is "200items", "еуые2" is "test2").
@@ -28,17 +28,24 @@ public func autoDecision<L: AutoLayout>(_ w: String, strokes: [KeyStroke?] = [],
     let head = w.prefix(while: isDigit), tail = w.reversed().prefix(while: isDigit).count
     let body = String(w.dropFirst(head.count).dropLast(tail))
     guard head.count + tail > 0, !body.isEmpty, enabled.contains(where: typesLetter) else { return decide(w, strokes, enabled) }
+    note?("digits at the edge, read as letters:")
     let whole = decide(w, strokes, enabled.filter { $0.script == cur.script || typesLetter($0) })
     let others = enabled.filter { !typesLetter($0) }
     // Too short to weigh one reading against the other ("сщ2" is co2).
-    if wordBody(body) < 3, verdict != .convert, others.contains(where: { $0.script != cur.script }) { return nil }
-    guard let plain = decide(body, Array(strokes.dropFirst(head.count).prefix(body.count)), others) else { return whole }
+    if wordBody(body) < 3, verdict != .convert, others.contains(where: { $0.script != cur.script }) {
+        note?("too short to tell a digit from a letter"); return nil
+    }
+    note?("read as digits:")
+    guard let plain = decide(body, Array(strokes.dropFirst(head.count).prefix(body.count)), others) else {
+        note?("the digits reading fails, the letters reading stands"); return whole
+    }
     func score(_ d: (target: L, out: String, ambiguous: Bool)) -> Float {
         d.target.languageCode.flatMap(model)?.score(d.out) ?? -.infinity
     }
     let margin = tail > 0 ? autoNumberAfterMargin : autoNumberBeforeMargin
-    if let whole, score(whole) > score(plain) + margin { return whole }
+    if let whole, score(whole) > score(plain) + margin { note?("the letters reading wins"); return whole }
     // A word with a number after it was never corrected: which of the two is wrong is not known.
+    note?(tail > 0 ? "a number after the word: left" : "the digits reading wins")
     return tail > 0 ? nil : (plain.target, head + plain.out, plain.ambiguous)
 }
 

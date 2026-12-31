@@ -268,6 +268,60 @@ final class EngineTests: XCTestCase {
         XCTAssertNil(decide("ghbdtn", cyrKnows: [], latinKnows: []))
     }
 
+    private func notes(_ w: String, cyrKnows: [String], latinKnows: [String], dictionary: [String]? = nil,
+                       learned: LearnedVerdict? = nil) -> [String] {
+        let (latin, cyr) = makeLayouts()
+        let models = ["en": model(knowing: latinKnows), "uk": model(knowing: cyrKnows)]
+        var out: [String] = []
+        _ = autoDecision(w, cur: latin, enabled: [latin, cyr], model: { models[$0] }, learned: { _ in learned },
+                         sameScript: false, spell: dictionary.map { d in { word, _ in d.contains(word) } }) { out.append($0) }
+        return out
+    }
+
+    func testDecisionNotesNameTheGateThatLeftTheWord() {
+        XCTAssertEqual(notes("hello", cyrKnows: ["привет"], latinKnows: ["hello"]),
+                       ["typed reads fine in en: -1.0, junk is below -2.5"])
+        XCTAssertEqual(notes("ghbdtn", cyrKnows: [], latinKnows: []),
+                       ["uk: converted reads badly: -5.0, needs above -4.0"])
+        XCTAssertEqual(notes("ghbdtn", cyrKnows: ["привет"], latinKnows: []), ["uk: converts, -1.0 against typed -5.0"])
+        XCTAssertEqual(notes("IBM", cyrKnows: [], latinKnows: []), ["abbreviation"])
+        XCTAssertEqual(notes("ghbdtn", cyrKnows: ["привет"], latinKnows: [], learned: .keep), ["learned: keep"])
+    }
+
+    // Russian typed on the Ukrainian layout: junk to uk, a word to ru, the script's common language.
+    func testDecisionNotesTellAWordOfTheScriptFromALostMargin() {
+        let (latin, cyr) = makeLayouts()
+        let models = ["en": model(knowing: ["ghbdtn"]), "uk": model(knowing: []), "ru": model(knowing: ["привет"])]
+        var out: [String] = []
+        XCTAssertNil(decideAutoTarget("привет", cur: cyr, enabled: [latin, cyr], model: { models[$0] }) { out.append($0) })
+        XCTAssertEqual(out, ["en: typed reads fine in a language of its script: -1.0, junk is below -2.5"])
+        let learned = notes("ghbdtn", cyrKnows: [], latinKnows: ["ghbdtn"], learned: .convert)
+        XCTAssertEqual(learned, ["uk: learned: convert"])
+    }
+
+    func testDecisionNotesCarryTheDictionaryAnswers() {
+        XCTAssertEqual(notes("ghbdtn", cyrKnows: ["привет"], latinKnows: [], dictionary: ["ghbdtn"]),
+                       ["uk: converts, -1.0 against typed -5.0", "dictionary against: has the typed word, not the converted one"])
+        XCTAssertEqual(notes("ghbdtn", cyrKnows: [], latinKnows: [], dictionary: ["привет"]),
+                       ["uk: converted reads badly: -5.0, needs above -4.0", "dictionary on the typed word: does not have it",
+                        "uk: dictionary on the converted word: has it"])
+        XCTAssertEqual(notes("ab", cyrKnows: [], latinKnows: [], dictionary: []).last,
+                       "dictionary not asked: under 3 letters, not only letters, an abbreviation or a kept word")
+    }
+
+    // The trace is kept on disk: a note may name gates, scores and languages, never the text.
+    func testDecisionNotesHoldNoTypedText() {
+        for (w, out) in [("ghbdtn", "привет"), ("hello", "руддщ"), ("ghb", "при"), ("2ghbdtn", "привет"), ("ghbdtn2", "привет")] {
+            for dictionary in [nil, [], [w], [out]] as [[String]?] {
+                for learned in [nil, .keep, .convert] as [LearnedVerdict?] {
+                    let all = notes(w, cyrKnows: [out], latinKnows: [], dictionary: dictionary, learned: learned)
+                        .joined(separator: " ").lowercased()
+                    XCTAssertFalse(all.contains(w.filter(\.isLetter)) || !all.allSatisfy(\.isASCII), "\(w): \(all)")
+                }
+            }
+        }
+    }
+
     func testAutoDecideNeedsALayoutOfTheOtherScript() {
         let (latin, _) = makeLayouts()
         let models = ["en": model(knowing: ["hello"])]

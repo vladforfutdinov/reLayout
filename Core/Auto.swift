@@ -93,29 +93,35 @@ public func learnedKey(_ w: String) -> String {
 ///   nil to leave the word alone.
 ///   With `sameScript`, `out == w` means: the text is right, only the layout is wrong.
 ///   - strokes: the keys that typed `w` (see `transliterate`).
+///   - note: receives why the word is left or converted, for a trace: gate names, scores and
+///     language codes, never the word.
 public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                                             model: (String) -> TrigramModel?,
                                             learned: (String) -> LearnedVerdict? = { _ in nil },
                                             sameScript: Bool = false,
-                                            strokes: [KeyStroke?] = []) -> (target: L, out: String, ambiguous: Bool)? {
-    guard let curLang = cur.languageCode, let curModel = model(curLang) else { return nil }
+                                            strokes: [KeyStroke?] = [],
+                                            note: ((String) -> Void)? = nil) -> (target: L, out: String, ambiguous: Bool)? {
+    guard let curLang = cur.languageCode, let curModel = model(curLang) else {
+        note?("no model for the current layout"); return nil
+    }
     let targets = enabled.filter {
         $0.script != cur.script || (sameScript && $0.languageCode != curLang)
     }
-    guard !targets.isEmpty else { return nil }
+    guard !targets.isEmpty else { note?("no layout to convert to"); return nil }
 
     let forced: Bool
     switch learned(learnedKey(w)) {
-    case .keep: return nil
+    case .keep: note?("learned: keep"); return nil
     case .convert: forced = true
     case nil: forced = false
     }
     // An abbreviation is typed in capitals (IBM, МФЦ): left alone, as in Caramba.
     // A word typed with Caps Lock in the wrong layout ("GHBDTN") is left too.
-    guard forced || !isAbbreviation(w) else { return nil }
+    guard forced || !isAbbreviation(w) else { note?("abbreviation"); return nil }
     let sTyped = curModel.score(w)
     guard forced || sTyped < autoGarbage else {
-        return nil   // already plausible -> leave it
+        note?("typed reads fine in \(curLang): \(noteScore(sTyped)), junk is below \(noteScore(autoGarbage))")
+        return nil
     }
     // Cross-script gate: the word is junk only if no layout of its script reads
     // it. Languages typed on any layout of their script even when not enabled
@@ -139,8 +145,9 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
     let wordScripts = scripts(of: w, among: Set(enabled.map(\.script)))
     var best: (L, String, Float, ambiguous: Bool)?
     for t in targets {
+        func name() -> String { t.languageCode ?? t.script.code }
         if mixed {
-            guard wordScripts == [cur.script, t.script] else { continue }
+            guard wordScripts == [cur.script, t.script] else { note?("\(name()): mixed word of other scripts"); continue }
             // Two readings: convert the pre-switch run into the current script
             // ("ghjсто" -> "просто", target stays `cur` — no layout switch), or
             // convert the current-layout run into `t`. Each is scored under the
@@ -153,7 +160,11 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
             for r in readings {
                 guard let out = convertScriptRuns(w, src: r.src, dst: r.dst, strokes: strokes), out != w else { continue }
                 let sAlt = r.model.score(out)
-                guard sAlt - sTyped > autoMargin else { continue }
+                guard sAlt - sTyped > autoMargin else {
+                    note?("\(name()): mixed word, \(noteScore(sAlt)) against typed \(noteScore(sTyped)), needs +\(noteScore(autoMargin))")
+                    continue
+                }
+                note?("\(name()): mixed word converts, \(noteScore(sAlt)) against typed \(noteScore(sTyped))")
                 if best == nil || sAlt > best!.2 { best = (r.target, out, sAlt, false) }
             }
             continue
@@ -173,24 +184,34 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
         if !pureFor {
             guard let core = autoWordCore(w, src: cur, dst: t),
                   forced || core.count == w.count || curModel.score(String(core)) < autoGarbage
-            else { continue }
+            else { note?("\(name()): punctuation at the edge of a word that reads fine, or not a word"); continue }
         }
         // Same script: a word without the layouts' distinctive letters converts to
         // itself ("мабуть" on the Russian layout); the caller then only switches
         // the layout. Across scripts an unchanged word is no conversion.
         let sameScript = t.script == cur.script
         guard let out = convertWrong(w, src: cur, dst: t, strokes: strokes) ?? (sameScript ? w : nil), sameScript || out != w,
-              let tLang = t.languageCode, let tModel = model(tLang) else { continue }
+              let tLang = t.languageCode, let tModel = model(tLang) else { note?("\(name()): no conversion or no model"); continue }
         // Read like the gate above: the script's common language counts on any of
         // its layouts ("c,jhrf" is Russian "сборка" typed for a Ukrainian layout).
         let sAlt = max(tModel.score(out), scriptCommonLanguages[t.script]?.first.flatMap(model)?.score(out) ?? -.infinity)
-        guard forced || sAlt > (pureFor ? autoPlausible : autoPunctPlausible) else { continue }
+        let plausible = pureFor ? autoPlausible : autoPunctPlausible
+        guard forced || sAlt > plausible else {
+            note?("\(name()): converted reads badly: \(noteScore(sAlt)), needs above \(noteScore(plausible))"); continue
+        }
         let margin = sameScript ? autoSameScriptMargins[tLang] ?? autoSameScriptMargin
             : max(autoMargin, autoScriptMargins[cur.script] ?? 0, autoScriptMargins[t.script] ?? 0)
         let sGate = sameScript ? sTyped : sScript   // same-script: the target's own model is the alternative
-        guard forced || (sGate < autoGarbage && sAlt - sGate > margin) else { continue }
+        guard forced || (sGate < autoGarbage && sAlt - sGate > margin) else {
+            note?(sGate < autoGarbage
+                  ? "\(name()): converted \(noteScore(sAlt)) against typed \(noteScore(sGate)), needs +\(noteScore(margin))"
+                  : "\(name()): typed reads fine in a language of its script: \(noteScore(sGate)), junk is below \(noteScore(autoGarbage))")
+            continue
+        }
         let ambiguous = !forced && !sameScript && pure && w.count == 3
             && sGate >= autoAmbiguous && sAlt >= autoAmbiguous
+        note?(forced ? "\(name()): learned: convert"
+              : "\(name()): converts, \(noteScore(sAlt)) against typed \(noteScore(sGate))\(ambiguous ? ", ambiguous" : "")")
         if best == nil || sAlt > best!.2 { best = (t, out, sAlt, ambiguous) }
     }
     guard let b = best else {
@@ -198,6 +219,9 @@ public func decideAutoTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
     }
     return (b.0, b.1, b.ambiguous)
 }
+
+/// A trigram score in a trace note, to one decimal.
+func noteScore(_ x: Float) -> String { String((x * 10).rounded() / 10) }
 
 /// A system spell checker: whether `word` is spelled right in language `lang`
 /// (ISO 639-1); nil when there is no dictionary for that language.
@@ -249,6 +273,8 @@ func spelledRight<L: AutoLayout>(_ w: String, _ script: Script, enabled: [L], _ 
 
 public let spellOverrideMinLetters = 3
 
+func noteAnswer(_ known: Bool?) -> String { known.map { $0 ? "has it" : "does not have it" } ?? "no answer" }
+
 /// The system dictionary's vote next to the trigrams' (`decided`) on a cross-script
 /// conversion: the word is converted when one of the two is for it and the other is not
 /// against.
@@ -267,29 +293,45 @@ public func spellCheckedTarget<L: AutoLayout>(_ w: String, cur: L, enabled: [L],
                                               model: (String) -> TrigramModel?,
                                               learned: (String) -> LearnedVerdict? = { _ in nil },
                                               isWord: SpellCheck,
-                                              strokes: [KeyStroke?] = []) -> (target: L, out: String, ambiguous: Bool)? {
+                                              strokes: [KeyStroke?] = [],
+                                              note: ((String) -> Void)? = nil) -> (target: L, out: String, ambiguous: Bool)? {
     if let d = decided {
         guard d.target.script != cur.script, learned(learnedKey(w)) != .convert else { return d }
         if spelledRight(w, cur.script, enabled: enabled, isWord) == true,
            spelledRight(d.out, d.target.script, enabled: enabled, isWord) == false {
+            note?("dictionary against: has the typed word, not the converted one")
             return nil
         }
+        note?("dictionary not against")
         return d
     }
     guard learned(learnedKey(w)) != .keep, w.count >= spellOverrideMinLetters, w.allSatisfy(\.isLetter),
-          !isAbbreviation(w) else { return nil }
+          !isAbbreviation(w) else {
+        note?("dictionary not asked: under \(spellOverrideMinLetters) letters, not only letters, an abbreviation or a kept word")
+        return nil
+    }
     func reads(_ s: String, _ script: Script) -> Float? {
         scriptLanguages(script, enabled: enabled).compactMap { model($0)?.score(s) }.max()
     }
     let typed = reads(w, cur.script)
     var misspelled: Bool?
     for t in enabled where t.script != cur.script {
+        func name() -> String { t.languageCode ?? t.script.code }
         guard let out = convertWrong(w, src: cur, dst: t, strokes: strokes), out != w, out.allSatisfy(\.isLetter)
-        else { continue }
-        if let typed, let converted = reads(out, t.script), converted < typed { continue }
-        if misspelled == nil { misspelled = spelledRight(w, cur.script, enabled: enabled, isWord) == false }
+        else { note?("\(name()): dictionary not asked, the conversion is not a word of letters"); continue }
+        if let typed, let converted = reads(out, t.script), converted < typed {
+            note?("\(name()): dictionary not asked, converted reads worse: \(noteScore(converted)) against \(noteScore(typed))")
+            continue
+        }
+        if misspelled == nil {
+            let known = spelledRight(w, cur.script, enabled: enabled, isWord)
+            misspelled = known == false
+            note?("dictionary on the typed word: \(noteAnswer(known))")
+        }
         guard misspelled == true else { return nil }
-        if spelledRight(out, t.script, enabled: enabled, isWord) == true { return (t, out, false) }
+        let known = spelledRight(out, t.script, enabled: enabled, isWord)
+        note?("\(name()): dictionary on the converted word: \(noteAnswer(known))")
+        if known == true { return (t, out, false) }
     }
     return nil
 }

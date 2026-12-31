@@ -31,7 +31,8 @@ final class BoundaryTests: XCTestCase {
     }
 
     /// Converts the words in `wrong` to the Cyrillic layout; leaves the rest.
-    private func step(_ word: String, _ s: inout State, wrong: Set<String>, excluded: Bool = false)
+    private func step(_ word: String, _ s: inout State, wrong: Set<String>, excluded: Bool = false,
+                      note: ((String) -> Void)? = nil)
         -> (action: BoundaryAction<L>, lessons: [EditLesson]) {
         let (latin, cyr) = layouts()
         return evaluateBoundary(word: word, trail: "", cur: latin, enabled: [latin, cyr],
@@ -40,7 +41,28 @@ final class BoundaryTests: XCTestCase {
             guard verdict(learnedKey(w)) != .keep, wrong.contains(w) || verdict(learnedKey(w)) == .convert
             else { return nil }
             return (cyr, transliterate(w, from: latin, to: cyr), false)
-        })
+        }, note: note)
+    }
+
+    // The trace is kept on disk: a note names what happened, never the words.
+    func testBoundaryNotesNameTheStepAndHoldNoText() {
+        var s = State(), notes: [String] = []
+        let wrong: Set = ["d", "ghbdtn", "fynty"]
+        func said(_ word: String, excluded: Bool = false) -> [String] {
+            var out: [String] = []
+            _ = step(word, &s, wrong: wrong, excluded: excluded) { out.append($0) }
+            notes += out
+            return out
+        }
+        XCTAssertEqual(said("ghbdtn", excluded: true), ["auto-correct is off here"])
+        XCTAssertEqual(said("d"), ["short or ambiguous: waits for the next word"])
+        XCTAssertEqual(said("ghbdtn"), [])
+        XCTAssertEqual(said("on"), ["short word in a chain: converts with it if the next word does"])
+        XCTAssertEqual(said("fynty"), [])
+        s.edits.edit()
+        XCTAssertEqual(said("fynty"), ["typed again after a correction was undone: kept from now on"])
+        for w in wrong where w.count > 2 { XCTAssertFalse(notes.joined().contains(w), w) }
+        XCTAssertTrue(notes.joined().allSatisfy(\.isASCII))
     }
 
     private func fixText(_ a: BoundaryAction<L>) -> String? {

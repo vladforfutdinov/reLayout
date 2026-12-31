@@ -70,6 +70,9 @@ Details for each → [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 - Work branches merge into the **local `main`** only (`git merge` in this checkout) — never merge or push a branch into `origin/main` directly. The user builds from the local checkout; a merge that lands only on origin leaves it stale.
 - When changing the conversion algorithm or an auto-mode rule, edit `Core/` and add a test in `Tests/ReLayoutCoreTests/` — both platforms then pick it up. Don't duplicate engine code into `macos/main.swift` or `windows/`.
+- A behavior change also gets an e2e scenario. The VM lacks the layout → say so in the report.
+- Check a claim about layouts («no real layout does this») by going through the installed macOS layouts with Carbon, not by the test tables: the digit row of French AZERTY and Czech gives Latin letters on Cyrillic keys. Refactoring a `Core/` predicate → run the old one (`git archive <base>`) and the new one over the same layouts.
+- Hints and the state of a feature stand where the feature is switched on, not in the menu or a modal: the menu is hardly noticed, the icon is often hidden, and people rarely open Settings.
 - Localizable keys: add to **every** `Resources/<lang>.lproj/Localizable.strings` — both apps read them, and `StringsTests` fails when a language lacks an English key. On macOS a missing key shows the key string itself.
 - App icon and "rL" wordmark are generated inline by `scripts/build.sh` (a tiny Swift snippet using `NSImage`) from `Resources/for-{light,dark}-text-1024.png`. The menu-bar icon is appearance-aware (white on dark, black on light) loaded via `NSImage(named:)`.
 - Carbon (`UCKeyTranslate`, `RegisterEventHotKey`) is intentional — there is no modern Swift replacement that exposes layouts at this level. Don't try to "modernize" it away.

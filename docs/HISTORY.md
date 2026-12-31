@@ -4,6 +4,10 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## 2026-12-31 — CLAUDE.md: e2e with behavior, layouts by enumeration, hints next to the switch
+
+- Three rules from repeated corrections. «и не забудь юнит и e2e тесты»: CLAUDE.md asked only for a unit test, and the «ґ» case in auto mode had no e2e. Going through 268 real layouts disproved two premises of a refactoring brief that held on the test tables. «нельзя показывать в меню… иконка, скорее всего, будет скрыта»: a dictionary's state was shown only in a modal.
+
 ## After v1.6.0 — a dictionary added from the sheet (macOS); Hunspell and the pause before a call measured
 
 - Checked before the tag, 2026-12-29. The warm-up after a pause works: on 12-28 it took 580 ms in the background at 10:37 and the first fix at 10:40 was decided in 61 ms. e2e from `2abbb9a`: macOS VM plain 50, Spanish 18, Thai, French and Hebrew passed, the plain pass only after the Georgian layout left in the VM was switched off (press-again cycled into it), Spanish failed "selection converts" once in three runs. Windows VM: `-Spell`, `-Thai`, `-Spanish` passed; plain failed "recorder: no Settings window" and `-French` failed "é on the 2 key" and "ç inside a word", and both passed when repeated, this time with no other VM running. Cause not looked for. Not checked: the Windows install through UAC and "Not answering".

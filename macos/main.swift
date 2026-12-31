@@ -2483,7 +2483,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
     private func warmSpellCheckerAfterIdle() {
         let idle = -lastAutoKey.timeIntervalSinceNow
         lastAutoKey = Date()
-        if idle > 300 { warmSpellChecker() }
+        if idle > 3 { warmSpellChecker() }
     }
     /// Has the system load the dictionaries auto-correct will ask, off the main thread: else
     /// the first word waits for them inside the key tap.

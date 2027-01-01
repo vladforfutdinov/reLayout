@@ -38,7 +38,7 @@ concurrency:
 #   RELAYOUT_DISPLAY_NAME   app display name
 #   RELAYOUT_REPO_SLUG      owner/repo for About/cask (falls back to github.repository)
 #   RELAYOUT_FEED_URL       Sparkle SUFeedURL
-#   RELAYOUT_SU_PUBLIC_KEY  Sparkle SUPublicEDKey — pairs with SPARKLE_ED_PRIVATE_KEY
+#   RELAYOUT_SU_PUBLIC_KEY  Sparkle SUPublicEDKey — pairs with SPARKLE_ED_PRIVATE_KEY_NEXT
 #   RELAYOUT_TAP_REPO       Homebrew tap owner/name
 # Unset → build.sh refuses release builds (neutral-id guard); the tap step fails
 # with a pointer here. See docs/RELEASING.md → "Forking" for setup.

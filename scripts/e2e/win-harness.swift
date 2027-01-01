@@ -546,6 +546,14 @@ func runScenarios() -> Int32 {
     type(hello.0 + " ")
     expect("auto: nothing in a password field", hello.0 + " " + hello.0 + " ", settle: 800, in: password)
 
+    // The hotkey in a password field: nothing there is converted.
+    reset(); click(password); setField(hello.0, selectAll: true, in: password); select(latin)
+    hotkey()
+    expect("hotkey: a selection in a password field stays", hello.0, cyrillic: false, settle: 1200, in: password)
+    reset(); click(password); setField("", selectAll: false, in: password); select(latin)
+    type(hello.0); hotkey()
+    expect("hotkey: a word typed in a password field stays", hello.0, cyrillic: false, settle: 1200, in: password)
+
     // The auto-correct on/off hotkey is a tap of Right Ctrl (set by the runner): a tap
     // turns auto-correct off; a tap with a click in the middle is no tap.
     func tapRightCtrl(clickInside: Bool = false) {

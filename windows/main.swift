@@ -48,6 +48,7 @@ func performRetype() {
     dwatch("hotkey")
     // Figma's canvas takes the erase backspaces and typed letters as tool commands.
     if hotkeyExcluded() { dwatch("hotkey: off in this app"); return }
+    if focusIsPasswordField() { dwatch("hotkey: a password field"); return }
     // Press-again: the next reading, then undo; a double-tap hotkey counts once
     // per completed double tap.
     retypeMark = conversionMark()

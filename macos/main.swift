@@ -1063,6 +1063,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTableViewDataSourc
             // delete the selected layers.
             refreshKeyApp()
             if isHotkeyExcluded() { dbg("retype hotkey: off in \(frontBundleID ?? "?")"); return }
+            if focusedIsSecureField() { dbg("retype hotkey: a password field"); return }
             beginCorrection { self.performRetype(typed: typed) }
         case .autoToggle:
             toggleAutoModeFromHotkey()

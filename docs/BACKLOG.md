@@ -62,6 +62,21 @@ Not started; the system dictionaries stay (owner, 2026-12-29). Kept as the way o
 - What it costs beyond speed: the system dictionaries are there for most users or come with one Install click, while with Hunspell every user finds and adds the files for every language, and the option works for nobody out of the box. A C++ dependency in the Windows build and installer. A folder of our own for the files. Hunspell's README names an LGPL/GPL/MPL tri-licence; whether that suits reLayout is not decided.
 - Not measured: Hunspell inside the app, languages other than uk and ru.
 
+## macOS: a helper process for the system spell checker
+
+Not started; the release keeps the Restart reLayout button (owner, 2027-01-01). Measured as a prototype only, nothing in the repo.
+
+- The idea: the spell checks move into a child process that the app restarts after Add, so a new dictionary works with no restart of reLayout and the Settings window stays open. The same channel gives a timeout: no answer in 15 ms and the word is decided by trigrams.
+- A process sees a Hunspell pair added to `~/Library/Spelling` only when it is started after the copy and has created `NSApplication`. A bare process without it does not list the language after 20 s; with it the new helper refuses a Georgian non-word 98–185 ms after its start. How the process is launched (SSH or `open`) changes nothing.
+- The helper has to be a nested bundle with its own bundle id (`Contents/Helpers/ReLayoutSpell.app`). The app's own binary started with a flag and `NSApplication` counts as a second instance of reLayout: `open` on the app fails with error -600, and with an orphan helper alive the app does not start at all; the `prohibited` activation policy does not help. The nested bundle sees the dictionary, `open` works, the app starts next to an orphan, one menu-bar icon, nothing in the Dock. The helper exits within 3 s of the app's SIGKILL (end of its stdin).
+- Time per word, in process against the helper, ~46 000 checks of ru, uk and en words and of words typed on the wrong layout:
+  - The owner's Mac: median 0.15–0.20 ms against 0.16–0.21 ms, maximum 3.7 and 2.8 ms, no check over 15 ms, the timeout never fired. One word every 250 ms: median 1.13 against 1.29 ms. First check after a 120 s pause: up to 1.9 ms against up to 6.6 ms.
+  - The macOS VM: median 0.12–0.17 ms against 0.15–0.22 ms; in process 14 checks over 15 ms and a maximum of 209.6 ms; the helper's timeout fired 9 times back to back and twice at the 250 ms pace. First check after 120 s: up to 29 ms in process, 390 ms through the helper.
+  - So the timeout pays only on a slow or loaded machine, and the warm-up after a pause has to move into the helper.
+- The two gains separate. The timeout needs no second process: the Windows port already asks the checker on a worker thread of its own and waits with a timeout (`windows/native/relayout_spell.cpp`), and macOS can do the same inside the app. Only the new dictionary without a restart needs a new process, so only that needs the nested bundle. The thread variant on macOS is not measured.
+- An empty round trip over the pipes is 0.02 ms; a killed helper is noticed in 1–3 ms; a restarted one answers for en and ru after 60–115 ms.
+- Not checked: a signed and notarized nested bundle, a Sparkle update with it, the checks really routed through the helper and the e2e passes on such a build, Windows. `scripts/e2e/harness.swift` finds the app by its executable's name and takes the first match; a second process of that name can mislead it.
+
 ## Windows: check the typed word against the field before erasing it
 
 The hotkey's typed word is what the hook saw, not what the field took. A classic edit control that checks Thai sequences drops some keys (a mark with no consonant under it), so the two differ; for now Windows refuses a typed word that holds a script's own mark (`hasScriptMark`, defined in `Core/Engine.swift`, called in `windows/main.swift`), which also refuses valid Thai words such as `ต่อ`.

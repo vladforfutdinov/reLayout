@@ -32,4 +32,4 @@ scripts/e2e/grant-tcc.sh "dist/ReLayout (dev).app" /usr/libexec/sshd-keygen-wrap
 sudo launchctl asuser "$(id -u)" sudo -u "$(whoami)" env SDKROOT="${SDKROOT:-}" \
     RELAYOUT_E2E_PERF="${RELAYOUT_E2E_PERF:-}" RELAYOUT_E2E_THAI="${RELAYOUT_E2E_THAI:-}" \
     RELAYOUT_E2E_SPANISH="${RELAYOUT_E2E_SPANISH:-}" RELAYOUT_E2E_FRENCH="${RELAYOUT_E2E_FRENCH:-}" \
-    RELAYOUT_E2E_HEBREW="${RELAYOUT_E2E_HEBREW:-}" ./scripts/e2e.sh
+    RELAYOUT_E2E_HEBREW="${RELAYOUT_E2E_HEBREW:-}" RELAYOUT_E2E_GREEK="${RELAYOUT_E2E_GREEK:-}" ./scripts/e2e.sh

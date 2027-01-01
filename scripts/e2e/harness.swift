@@ -542,6 +542,34 @@ func runHebrew(_ h: Harness, _ ids: [String]) -> Int {
     return failures
 }
 
+/// Auto-correct and the hotkey with ABC and Greek as the only layouts (RELAYOUT_E2E_GREEK).
+/// Greek keys: g γ, e ε, i ι, a α, u θ, l λ, v ω, s σ, h η, m μ, r ρ, k κ.
+func runGreek(_ h: Harness, _ ids: [String]) -> Int {
+    let greek = "com.apple.keylayout.Greek"
+    defer { cleanup() }
+    guard enableOnly(latin, greek, insteadOf: ids) else { return 1 }
+
+    reset(h); type("geia ")
+    expect(h, "greek: a word typed on ABC is fixed", "γεια ", layout: greek)
+    reset(h, "ab "); type("uelv ")
+    expect(h, "greek: fixed after Latin text", "ab θελω ", layout: greek)
+    reset(h); select(greek); type("through ")
+    expect(h, "greek: English typed on Greek is fixed", "through ", layout: latin)
+
+    reset(h); select(greek); type("shmera ")
+    expect(h, "greek: a Greek word typed right stays", "σημερα ", layout: greek, settle: 700)
+    reset(h); type("thing ")
+    expect(h, "greek: an English word typed right stays", "thing ", layout: latin, settle: 700)
+
+    reset(h); type("kalhmera"); hotkey()
+    expect(h, "greek: the hotkey converts the typed word", "καλημερα", layout: greek)
+    hotkey()
+    expect(h, "greek: its undo", "kalhmera", layout: latin)
+
+    print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
+    return failures
+}
+
 func runScenarios(_ h: Harness) -> Int {
     requireFocus(h)
     pause(300)
@@ -553,6 +581,7 @@ func runScenarios(_ h: Harness) -> Int {
         if asked("RELAYOUT_E2E_SPANISH") { return runSpanish(h, ids) }
         if asked("RELAYOUT_E2E_FRENCH") { return runFrench(h, ids) }
         if asked("RELAYOUT_E2E_HEBREW") { return runHebrew(h, ids) }
+        if asked("RELAYOUT_E2E_GREEK") { return runGreek(h, ids) }
     }
     guard let l = ids.first(where: { ["com.apple.keylayout.ABC", "com.apple.keylayout.US"].contains($0) }),
           let c = ids.first(where: { $0.contains("Russian") || $0.contains("Ukrainian") }) else {

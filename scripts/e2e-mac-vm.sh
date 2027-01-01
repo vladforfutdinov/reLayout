@@ -36,4 +36,4 @@ git bundle create "$bundle" HEAD 2>/dev/null
 scp -q "$bundle" "$HOST:/tmp/relayout.bundle"
 rm -f "$bundle"
 # A VM closed in the middle of a run ends it within a minute instead of hanging it.
-ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$HOST" "RELAYOUT_E2E_PERF=${RELAYOUT_E2E_PERF:-} RELAYOUT_E2E_THAI=${RELAYOUT_E2E_THAI:-} RELAYOUT_E2E_SPANISH=${RELAYOUT_E2E_SPANISH:-} RELAYOUT_E2E_FRENCH=${RELAYOUT_E2E_FRENCH:-} RELAYOUT_E2E_HEBREW=${RELAYOUT_E2E_HEBREW:-} bash -s" < scripts/e2e/vm-run.sh
+ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$HOST" "RELAYOUT_E2E_PERF=${RELAYOUT_E2E_PERF:-} RELAYOUT_E2E_THAI=${RELAYOUT_E2E_THAI:-} RELAYOUT_E2E_SPANISH=${RELAYOUT_E2E_SPANISH:-} RELAYOUT_E2E_FRENCH=${RELAYOUT_E2E_FRENCH:-} RELAYOUT_E2E_HEBREW=${RELAYOUT_E2E_HEBREW:-} RELAYOUT_E2E_GREEK=${RELAYOUT_E2E_GREEK:-} bash -s" < scripts/e2e/vm-run.sh

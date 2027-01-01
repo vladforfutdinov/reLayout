@@ -729,6 +729,19 @@ func runScenarios(_ h: Harness) -> Int {
     expect(h, "auto: nothing in a field that says it is secure", hello.0 + " " + hello.0 + " ",
            settle: 800, in: h.marked)
 
+    // The hotkey in a password field: nothing there is converted.
+    reset(h); click(h, h.secure)
+    onMain { h.secure.stringValue = hello.0; h.secure.currentEditor()?.selectAll(nil) }; select(latin)
+    hotkey()
+    expect(h, "hotkey: a selection in a password field stays", hello.0, layout: latin, settle: 1200, in: h.secure)
+    reset(h); click(h, h.secure); onMain { h.secure.stringValue = "" }; select(latin)
+    type(hello.0); hotkey()
+    expect(h, "hotkey: a word typed in a password field stays", hello.0, layout: latin, settle: 1200, in: h.secure)
+    reset(h); click(h, h.marked)
+    onMain { h.marked.string = hello.0; h.marked.setSelectedRange(NSRange(location: 0, length: hello.0.utf16.count)) }
+    select(latin); hotkey()
+    expect(h, "hotkey: a selection in a field that says it is secure stays", hello.0, layout: latin, settle: 1200, in: h.marked)
+
     // The auto-correct on/off hotkey is a tap of Right Control (set by e2e.sh): a tap
     // turns auto-correct off; a tap with a click in the middle is no tap.
     func tapRightControl(clickInside: Bool = false, keyInside: Bool = false) {

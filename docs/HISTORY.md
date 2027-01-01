@@ -4,6 +4,15 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## After v1.7.0 — the hotkey leaves a password field alone
+
+- A check of the landing page against the release (a reviewer, read-only) found the sizes stale (2.5 and 3.5 MB; the v1.7.0 DMG is 5.27 MB, the Windows exe 4.69 MB), the Exceptions… button called "Apps…", and the promise "Secure text fields are always left alone, hotkey and auto-correct both" not backed by code: the hotkey path had no password-field check on either platform. Landing fixed in `a339494` (gh-pages).
+- Typed for real in the macOS VM (`347b43a`): in an `NSSecureTextField` the hotkey changed nothing, selection or typed word — the system does not let the text be read or copied. In a field that reports the secure subrole without Secure Input the selection was converted (`ghbdtn` → `привет`); auto-correct already skipped such a field.
+- Fix (`76a0a1f`): `hotkeyActivated` on macOS and `performRetype` on Windows return before anything is read or erased when the focused field is a password field. On Windows the two new scenarios (`5f16404`) passed before the fix too — an `ES_PASSWORD` edit gives up neither its selection nor its typed word — so there they were never red; the trace after the fix shows the new check firing.
+- Review (one reviewer, by code): the check sits before every read (press-again, undo, clipboard probe, delayed modifier taps come after it) and leaves no state dirty. Its findings taken (`ec6098b`, `d4b0375`): the typed-word scenario passed for another reason (a tap right after hidden keys is dropped) and now waits 700 ms; a typed word in the marked field added; a trace line that could never print removed; README said the hotkey converts a selection under Secure Input and named a password field.
+- Left as is: the check fails open — an AX timeout (100 ms) on macOS or a control UI Automation cannot describe on Windows counts as not a password. No reproduction for either.
+- Runs: macOS base pass 54 of 54 on `d4b0375` (an earlier try aborted on lost focus before the password scenarios); Windows base pass 47 of 47 on `5f16404` and on `76a0a1f`; `run-tests.sh` 61 passed.
+
 ## v1.7.0 — released; a Greek e2e pass, the helper process measured
 
 - Bench run before the release on `06561de`, both VMs. macOS e2e: base 50, Thai 22, Spanish 18, French 19, Hebrew 10 scenarios, all exit 0; the first two base tries and the first Thai try failed while another session clicked in the same VM (its window on top), and passed alone. Windows e2e: base 45, spell 46, Thai 22, Spanish 17, French 19, all exit 0 on the first try.

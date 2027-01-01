@@ -4,6 +4,19 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
+## v1.7.0 — released; a Greek e2e pass, the helper process measured
+
+- Bench run before the release on `06561de`, both VMs. macOS e2e: base 50, Thai 22, Spanish 18, French 19, Hebrew 10 scenarios, all exit 0; the first two base tries and the first Thai try failed while another session clicked in the same VM (its window on top), and passed alone. Windows e2e: base 45, spell 46, Thai 22, Spanish 17, French 19, all exit 0 on the first try.
+- The Add button with a real Georgian Hunspell dictionary (`wooorm/dictionaries`, `ka`, 143 020 words) in the macOS VM: the pair is copied as `ka.aff`/`ka.dic`, the row reads "Needs a restart", and after Restart reLayout it reads "In use" at once (`asked=en,ru,uk,ka answering=en,ka,ru,uk`, first warm-up 263 ms); System Settings need not be reopened. A hand-made pair of 20 words read "Not answering" the day before; an earlier 20-word pair had worked, so the cause is not known.
+- Killing `AppleSpell` and restarting the app at once dropped Ukrainian from one warm-up (`answering=en,ka,ru`). Forced condition, not repeated.
+- A helper process for the spell checker was measured as a prototype and written to BACKLOG (`608bf31`): a process sees a new dictionary only when started after the copy and with `NSApplication`; the app's own binary as the helper counts as a second instance (`open` fails with -600, the app does not start next to an orphan), a nested bundle with its own id works; the timeout needs only a thread, as on Windows. Not in this release: the button stays (owner).
+- Starting the macOS VM while the Mac was locked, on the owner's word that UTM always works: the restore failed again with "permission denied", the next start was a cold boot and the owner logged in to the guest.
+- Docs against the code before the tag (`84286bb`): `resign-appcast` signs only with `SPARKLE_ED_PRIVATE_KEY_NEXT` and has no `key` input, the public key pairs with that secret, the warm-up also runs on the first key after 3 s.
+- Greek e2e pass on macOS (`1c3d5d6`, `RELAYOUT_E2E_GREEK=1`, ABC + Greek): the release notes' example was wrong as first written and was then typed for real — auto-correct both ways, words typed right, the hotkey with its undo; 7 of 7 in the VM. The pass was never seen red.
+- Release: notes for macOS and Windows (`61969ca`), tag `v1.7.0`, `main` pushed. The macOS `build` job was cancelled twice ("The job was not acquired by Runner of type hosted", macOS arm64 capacity) and passed on the third rerun; code and tag unchanged. Release with six files, both note sections in the body, one signed appcast item 1.7.0. The two landing commits were rebased onto the appcast commit `c1575dc` and pushed (`5d07b8e`, `d05e413`); the live page and the live appcast were read back.
+- Cleanup: worktrees `dead-keys`, `dict-check`, `relayout-niche-promotion-97d6f7` removed; merged local branches `universal-build`, `dict-check`, `worktree-relayout-niche-promotion-97d6f7`, `chore/ci-hardening`, `dead-keys`, `e2e-french`, `hotkey-and-digits` deleted; `chore/guardrails-ci` (`ebf39c2`, redone as `337db6b` without the baseline) deleted by force; `universal-build` deleted on GitHub.
+- Not verified: a Sparkle update from 1.6.0 on a live install, the released DMG and the Windows installers, the Windows dictionary install through UAC (promised in the notes), live conversion of Georgian words with the added dictionary, the Homebrew cask bump.
+
 ## 2026-12-31 — CLAUDE.md: e2e with behavior, layouts by enumeration, hints next to the switch
 
 - Three rules from repeated corrections. «и не забудь юнит и e2e тесты»: CLAUDE.md asked only for a unit test, and the «ґ» case in auto mode had no e2e. Going through 268 real layouts disproved two premises of a refactoring brief that held on the test tables. «нельзя показывать в меню… иконка, скорее всего, будет скрыта»: a dictionary's state was shown only in a modal.

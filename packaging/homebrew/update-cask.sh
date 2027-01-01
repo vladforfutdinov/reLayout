@@ -22,7 +22,7 @@ if [ -z "${TAP_DEPLOY_KEY:-}" ]; then
 fi
 
 TAP_REPO="${RELAYOUT_TAP_REPO:-${TAP_REPO:?set RELAYOUT_TAP_REPO (repository variable) — see docs/RELEASING.md}}"
-REPO_SLUG="${RELAYOUT_REPO_SLUG:?set RELAYOUT_REPO_SLUG (repository variable) — see docs/RELEASING.md}"
+REPO_SLUG="${RELAYOUT_REPO_SLUG:?set RELAYOUT_REPO_SLUG (CI: github.repository) — see docs/RELEASING.md}"
 BUNDLE_ID="${RELAYOUT_BUNDLE_ID:?set RELAYOUT_BUNDLE_ID (repository variable) — see docs/RELEASING.md}"
 
 SHA="$(shasum -a 256 "$DMG" | awk '{print $1}')"

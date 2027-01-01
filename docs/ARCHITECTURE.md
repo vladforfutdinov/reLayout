@@ -15,7 +15,7 @@ Owner identity — **no owner values are hardcoded in the repo.** Resolution ord
 
 - `RELAYOUT_BUNDLE_ID` — base bundle id (dev builds append `.dev`).
 - `RELAYOUT_DISPLAY_NAME` — app display name (dev appends ` (dev)`).
-- `RELAYOUT_REPO_SLUG` — GitHub `owner/repo` for the About link (injected into the bundle as `RLRepoSlug`; empty hides the link) and the Homebrew cask.
+- `RELAYOUT_REPO_SLUG` — GitHub `owner/repo` for the About link (injected into the bundle as `RLRepoSlug`; empty hides the link) and the Homebrew cask. CI passes its own repository.
 - `RELAYOUT_FEED_URL` — Sparkle `SUFeedURL`. Empty → Sparkle keys removed from the bundle, automatic checks disabled.
 - `RELAYOUT_SU_PUBLIC_KEY` — Sparkle `SUPublicEDKey`; **pairs with the `SPARKLE_ED_PRIVATE_KEY_NEXT` secret** — replace both together. The build fails when a feed is set without a key, when the feed is not `https://`, or for a release with `WITH_SPARKLE=1` and no feed.
 - `RELAYOUT_TAP_REPO` — Homebrew tap `owner/name` (read by `packaging/homebrew/update-cask.sh`, not build.sh).

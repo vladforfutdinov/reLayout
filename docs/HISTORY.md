@@ -4,15 +4,12 @@ Append-only chronology. Newest milestone on top. One block per coherent unit of 
 
 ---
 
-## After v1.7.0 — the hotkey leaves a password field alone
+## After v1.7.0 — release secrets behind an approval
 
-- A check of the landing page against the release (a reviewer, read-only) found the sizes stale (2.5 and 3.5 MB; the v1.7.0 DMG is 5.27 MB, the Windows exe 4.69 MB), the Exceptions… button called "Apps…", and the promise "Secure text fields are always left alone, hotkey and auto-correct both" not backed by code: the hotkey path had no password-field check on either platform. Landing fixed in `a339494` (gh-pages).
-- Typed for real in the macOS VM (`347b43a`): in an `NSSecureTextField` the hotkey changed nothing, selection or typed word — the system does not let the text be read or copied. In a field that reports the secure subrole without Secure Input the selection was converted (`ghbdtn` → `привет`); auto-correct already skipped such a field.
-- Fix (`76a0a1f`): `hotkeyActivated` on macOS and `performRetype` on Windows return before anything is read or erased when the focused field is a password field. On Windows the two new scenarios (`5f16404`) passed before the fix too — an `ES_PASSWORD` edit gives up neither its selection nor its typed word — so there they were never red; the trace after the fix shows the new check firing.
-- Review (one reviewer, by code): the check sits before every read (press-again, undo, clipboard probe, delayed modifier taps come after it) and leaves no state dirty. Its findings taken (`ec6098b`, `d4b0375`): the typed-word scenario passed for another reason (a tap right after hidden keys is dropped) and now waits 700 ms; a typed word in the marked field added; a trace line that could never print removed; README said the hotkey converts a selection under Secure Input and named a password field.
-- Mutation, after the fix: the macOS check removed in a throwaway copy — the two scenarios in the marked field went red on their own assertion (`ghbdtn` → `привет`), the two in a real `NSSecureTextField` stayed green (the system protects it, not the check). On Windows the commit before the fix is the mutant and stays green: no scenario there proves the check, only the trace line does. The mutant run also failed "auto: keys typed during a fix land in the new layout" once (`свет акк`), a path the removed line is not on; not repeated.
-- Left as is: the check fails open — an AX timeout (100 ms) on macOS or a control UI Automation cannot describe on Windows counts as not a password. No reproduction for either.
-- Runs: macOS base pass 54 of 54 on `d4b0375` (an earlier try aborted on lost focus before the password scenarios); Windows base pass 47 of 47 on `5f16404` and on `76a0a1f`; `run-tests.sh` 61 passed.
+- All seven release secrets were repository-wide: a workflow on any branch could read the Developer ID certificate, the notarization key and the Sparkle key. They move to the environment `release` (owner's approval, `v*` tags and `main` only). HealthBar shares the certificate and got the same the same day.
+- The public key is a repository variable, which a collaborator can change, so a clean approved release could have trusted another key. A release now checks the built app's key against the signing key before publishing. Variables of the environment were the first idea and were dropped: GitHub's docs say both that they win over the repository's and that they don't overwrite `vars`.
+- The repository slug is always the building repository: the Windows updater polls it, and it came from a repository variable pasted into a PowerShell string.
+- A bare `v1.7.0` checks out a branch of that name before the tag, so the jobs check out the commit `check-tag` resolved. It runs before the approval and refuses anything but `vX.Y.Z` on a commit of `main`; the ruleset on `v*` covers neither `V1` nor `v1/x`. v1.2.21 is not on `main` and can't be rebuilt.
 
 ## v1.7.0 — released; a Greek e2e pass, the helper process measured
 

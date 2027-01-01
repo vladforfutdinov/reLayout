@@ -54,7 +54,7 @@ Steps:
 6. **Tag and push.** Annotated tag (`git tag -a vX.Y.Z -m "<one-line summary>"`),
    then `git push origin main` and `git push origin vX.Y.Z`. This starts CI.
 
-7. **Report CI.** `gh run list --limit 3` — confirm the `build` (tag) and `core`
+7. **Ask the owner to approve, then report CI.** The `build` run waits: the owner opens it → Review deployments → `release` → Approve. Never approve it yourself. `gh run list --limit 3` — confirm the `build` (tag) and `core`
    runs, surface any failure. Then verify the notes landed in both places:
    `gh release view vX.Y.Z --json body` and the `<description>` of the newest item
    in `appcast.xml` on `gh-pages`.

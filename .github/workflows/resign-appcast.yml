@@ -1,4 +1,5 @@
 name: resign-appcast
+run-name: re-sign ${{ inputs.version }}
 
 # Signs (or re-signs) an existing appcast item with the chosen key. generate_appcast
 # leaves an item unsigned when the archive's SUPublicEDKey differs from the signing
@@ -16,6 +17,7 @@ permissions: {}
 jobs:
   resign:
     runs-on: macos-latest
+    environment: release   # holds the key; waits for the owner's approval
     timeout-minutes: 10
     permissions:
       contents: write   # pushes appcast.xml to gh-pages

@@ -4,9 +4,13 @@ A release is a git tag `vX.Y.Z`. Pushing it runs `.github/workflows/build.yml`, 
 
 Manual `workflow_dispatch` builds without `release` skip signing and notarization (ad-hoc), so they need no secrets.
 
-## One-time: repository secrets
+## One-time: release secrets
 
-Set these under **Settings → Secrets and variables → Actions**.
+Set these under **Settings → Environments → `release` → Environment secrets**. Never repository-wide: a workflow on any branch could read them there. The environment has the owner as required reviewer and takes runs only from `v*` tags and the branch `main`. A tag ruleset keeps `v*` tags from being moved or deleted.
+
+Create the environment and the ruleset **before** the first tag: GitHub creates a missing environment by itself, without protection.
+
+`RELAYOUT_*` values (see "Forking") are repository variables, which any collaborator can change. A release stops before publishing when the app's public key does not pair with `SPARKLE_ED_PRIVATE_KEY_NEXT`; look at `RELAYOUT_FEED_URL` yourself if you have collaborators.
 
 ### Developer ID certificate
 
@@ -76,13 +80,12 @@ No file for the tag → the release gets only auto-generated notes and the appca
 
 ## Forking: release under your own identity
 
-**No owner identity is hardcoded in the repo** — it comes entirely from configuration. Set these as **repository variables** (Settings → Secrets and variables → Actions → **Variables** — they are public values, NOT secrets):
+**No owner identity is hardcoded in the repo** — it comes entirely from configuration. Create the environment `release` with its secrets and the `v*` ruleset (top of this file). Set these as **repository variables** (Settings → Secrets and variables → Actions → **Variables** — they are public values, NOT secrets):
 
 | Variable | Meaning |
 |---|---|
 | `RELAYOUT_BUNDLE_ID` | base bundle id (dev builds append `.dev`) |
 | `RELAYOUT_DISPLAY_NAME` | app display name |
-| `RELAYOUT_REPO_SLUG` | `owner/repo` for the About link + cask URLs (the build falls back to the building repo; the tap step does not) |
 | `RELAYOUT_FEED_URL` | Sparkle `SUFeedURL` (your appcast location) |
 | `RELAYOUT_SU_PUBLIC_KEY` | Sparkle `SUPublicEDKey` |
 | `RELAYOUT_TAP_REPO` | Homebrew tap `owner/name` |
@@ -96,7 +99,7 @@ Notes for a fork:
 - **`RELAYOUT_SU_PUBLIC_KEY` and the `SPARKLE_ED_PRIVATE_KEY_NEXT` secret (the one CI signs with) are a keypair — always replace BOTH** (generate with `generate_keys`, see the Sparkle section above). Shipping upstream's public key with your private key (or vice versa) breaks update verification.
 - `RELAYOUT_FEED_URL` should point where *your* CI publishes `appcast.xml` (the gh-pages step publishes to your fork's gh-pages automatically — e.g. `https://<owner>.github.io/<repo>/appcast.xml`).
 - For the Homebrew tap, create your own `homebrew-<name>` repo, add a write deploy key as the `TAP_DEPLOY_KEY` secret, and set `RELAYOUT_TAP_REPO`.
-- The Windows port's About link (`windows/Identity.swift`) is stamped by CI from `RELAYOUT_REPO_SLUG` / `github.repository` — nothing to edit.
+- The Windows port's About link (`windows/Identity.swift`) is stamped by CI from `github.repository` — nothing to edit.
 - On a tag, `build-windows` (x64 + arm64) builds the installer and the portable SFX with a read-only token, and `attach-windows` attaches whatever built to the Release the macOS job created; the version comes from the tag. No Windows secrets: the files are not Authenticode-signed yet.
 - Workflows grant `GITHUB_TOKEN` nothing at the top level; each job asks for what it needs, and `contents: write` sits only on the jobs that publish (`build` on macOS, `attach-windows`, `resign-appcast`). Actions are pinned by commit SHA. The `guardrails` workflow runs `jactionlint` over the workflows and `agnix` over the agent configs on `main` and pull requests, with no baseline: a new finding fails it.
 - The remaining signing/notarization secrets (top of this file) are yours to create — they were never shared with the upstream repo.
@@ -107,6 +110,8 @@ Notes for a fork:
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
+
+`check-tag` refuses a tag that is not `vX.Y.Z` on a commit of `main` and writes the commit to the run's summary. Then the macOS `build` job waits for approval: open the run → Review deployments → `release` → Approve. So do `resign-appcast` (it signs the zip as it is on the Release: look that nobody replaced it) and a rebuild with `platforms=windows`, before it attaches the files. A pushed tag can't be moved or deleted: if the run fails for the code, fix it and tag the next version; for outages `gh run rerun ID --failed`, or the rebuild below when the Release already exists.
 
 CI then signs, notarizes, staples, and attaches the DMG/zip to the Release. Watch it: `gh run watch` · verify: `gh release view vX.Y.Z`.
 
